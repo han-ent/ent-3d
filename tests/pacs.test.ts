@@ -130,7 +130,15 @@ describe('CT panel chrome', () => {
     expect(css).toContain('inset: 0 0 60px 0');
     expect(css).toContain('grid-row: 1 / span 3');
     expect(css).toContain('body.is-tablet-portrait:not(.is-pacs) .view-slot');
+    expect(css).toContain('body.is-tablet-portrait .stage { right: min(320px, 32vw); }');
+    expect(css).toContain('body.is-tablet-portrait:not(.is-pacs) .crumbs');
     expect(css).toContain('body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .view-slot');
+    expect(css).toMatch(/body\.is-compact \.crumbs button \{[\s\S]*?min-width:\s*44px;[\s\S]*?min-height:\s*44px;/);
+    const desktopStart = css.indexOf('@media (min-width: 960px)');
+    const desktop = css.slice(desktopStart, css.indexOf('.phone-only { display: none; }'));
+    expect(desktop).toContain('.crumbs { bottom: 96px; }');
+    expect(desktop).not.toContain('.crumbs button');
+    expect(desktop).not.toContain('min-width: 44px');
     expect(css).toContain('margin: 8px 0;');
     expect(css).toContain('.pacs-slider {\n  position: absolute;');
     expect(css).toMatch(/\.pacs-slider \{[\s\S]*?height:\s*44px/);
