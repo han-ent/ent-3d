@@ -30,12 +30,42 @@ async function origin(): Promise<{ url: string; close: () => Promise<void> }> {
   return { url: 'http://127.0.0.1:4179', close: () => server.close() };
 }
 
+type RawPage = {
+  setViewport?: (box: { width: number; height: number }) => Promise<void>;
+  setViewportSize?: (box: { width: number; height: number }) => Promise<void>;
+  goto: (url: string, options: { waitUntil: string }) => Promise<void>;
+  waitForFunction: (fn: () => boolean) => Promise<void>;
+  click: (selector: string) => Promise<void>;
+  mouse: { click: (x: number, y: number) => Promise<void> };
+  evaluate: (fn: (...args: any[]) => any, ...args: any[]) => Promise<any>;
+  close: () => Promise<void>;
+};
+
+function adapt(raw: { newPage: () => Promise<RawPage>; close: () => Promise<void> }): Browser {
+  return {
+    close: () => raw.close(),
+    newPage: async () => {
+      const page = await raw.newPage();
+      const playwright = typeof page.setViewport !== 'function';
+      return {
+        setViewport: (box) => (playwright ? page.setViewportSize!(box) : page.setViewport!(box)),
+        goto: (url, options) => page.goto(url, { waitUntil: playwright && options.waitUntil === 'networkidle0' ? 'networkidle' : options.waitUntil }),
+        waitForFunction: (fn) => page.waitForFunction(fn),
+        click: (selector) => page.click(selector),
+        mouse: page.mouse,
+        evaluate: (fn, ...args) => page.evaluate(fn, ...args),
+        close: () => page.close(),
+      };
+    },
+  };
+}
+
 async function launch(): Promise<Browser | null> {
   try {
     const playwright = createRequire(import.meta.url)('playwright') as {
-      chromium: { launch: (options: object) => Promise<Browser> };
+      chromium: { launch: (options: object) => Promise<{ newPage: () => Promise<RawPage>; close: () => Promise<void> }> };
     };
-    return await playwright.chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    return adapt(await playwright.chromium.launch({ headless: true, args: ['--no-sandbox'] }));
   } catch {
     /* Playwright is installed in CI. Locally, fall back to the system Chrome. */
   }
@@ -43,9 +73,9 @@ async function launch(): Promise<Browser | null> {
   if (!chrome) return null;
   try {
     const puppeteer = createRequire(import.meta.url)('/tmp/node_modules/puppeteer-core') as {
-      launch: (options: object) => Promise<Browser>;
+      launch: (options: object) => Promise<{ newPage: () => Promise<RawPage>; close: () => Promise<void> }>;
     };
-    return await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
+    return adapt(await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] }));
   } catch {
     return null;
   }
