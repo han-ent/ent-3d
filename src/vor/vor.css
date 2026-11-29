@@ -449,7 +449,7 @@
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 6;
+  z-index: 32;
   max-height: 46vh;
   overflow: auto;
   gap: 4px;
@@ -470,6 +470,16 @@
 .vor-chip.is-on { background: var(--accent); color: var(--paper); border-color: var(--accent); }
 .vor-chip.is-on .vor-chip-ko { color: var(--paper); }
 .vor-toolbar button { white-space: nowrap; }
+.vor-short { display: none; }
+@media (max-width: 430px) {
+  .vor-long { display: none; }
+  .vor-short { display: inline; }
+  .vor-speed { min-width: 0; flex: 1 1 56px; }
+  .vor-bar { min-width: 0; }
+  #vor-sequence,
+  #vor-ewald-open,
+  #vor-more { padding-left: 6px; padding-right: 6px; }
+}
 .vor-ewald {
   display: none;
   position: fixed;
@@ -486,7 +496,10 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 body.is-ewald .vor-ewald { display: block; }
+body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }
 .vor-ewald h3 { margin: 0 0 4px; font-size: 16px; }
+.vor-ewald .vor-seg { flex-wrap: wrap; margin: 4px 0; }
+.vor-ewald .vor-seg button { flex: 1 1 40%; min-width: 0; }
 .vor-legend { margin: 0 0 6px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .vor-legend span { display: block; }
 .vor-accel, .vor-cutoff {
@@ -616,23 +629,30 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
   }
   body.is-ewald .vor-ewald {
     position: fixed;
-    left: 8px;
-    right: auto;
-    top: auto;
-    bottom: 8px;
-    width: min(46vw, 340px);
+    right: 8px;
+    left: auto;
+    bottom: auto;
+    width: min(34vw, 280px);
     height: auto;
-    max-height: 70vh;
+    max-height: calc(100svh - 120px);
     overflow: auto;
   }
   .vor-pop:not([hidden]) {
-    display: block;
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    z-index: 5;
-    max-width: 42%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    top: 64px;
+    right: 8px;
+    left: auto;
+    bottom: auto;
+    width: min(34vw, 240px);
+    max-width: 34vw;
+    max-height: 72px;
+    z-index: 31;
+    overflow: auto;
   }
+  .vor-stage:has(#vor-pop:not([hidden])) .vor-orient { visibility: hidden; }
   .vor-seq-steps,
   .vor-seq-scale { display: none; }
   [data-labels] { display: none; }

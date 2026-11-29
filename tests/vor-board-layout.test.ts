@@ -134,10 +134,19 @@ describe('view caption and advanced buttons', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
     expect(css).toContain('.vor-toolbar button[aria-pressed="true"]');
     expect(css).toContain('min-height: 62vh');
+    expect(css).toContain('.vor-ewald-bar');
+    expect(css).not.toMatch(/\.vor-bar\s*\{[^}]*height:\s*14px/);
     expect(css).toContain('.vor-bar { flex-wrap: nowrap; min-height: 44px; }');
     expect(css).toContain('.vor-ewald-bar { height: 14px;');
     expect(css).not.toContain('.vor-bar { height: 14px;');
     expect(css).toContain('right: calc(23vw + 64px)');
+    expect(css).toContain('body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }');
+    expect(css).toContain('z-index: 30');
+    const board = readFileSync(resolve(import.meta.dirname, '../src/vor/board.ts'), 'utf8');
+    expect(board.match(/vor-vhit-rules[\s\S]*vor-grade-c/g)?.length).toBeGreaterThan(0);
+    expect((board.match(/id="vor-rule-(?:low|gap|bvp)"/g) ?? []).length).toBe(3);
+    expect((board.match(/vor-vhit-rules[\s\S]*?<\/ul>/)?.[0].match(/vor-grade-c/g) ?? []).length).toBe(3);
+    expect(readFileSync(resolve(import.meta.dirname, '../src/vor/main.ts'), 'utf8')).toContain('data-hypo="both"');
   });
 });
 

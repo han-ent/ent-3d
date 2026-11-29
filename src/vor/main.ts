@@ -48,9 +48,18 @@ workspace.innerHTML = `
       <div class="vor-bar">
         <div class="vor-scroll" id="vor-maneuvers"></div>
         <label class="vor-slider vor-speed"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
-        <button type="button" id="vor-sequence" data-i18n="vor.sequencePlay" aria-pressed="false"></button>
-        <button type="button" id="vor-ewald-open" data-i18n="vor.ewaldOpen" aria-pressed="false"></button>
-        <button type="button" id="vor-more" class="vor-more" data-i18n="vor.more" aria-expanded="false"></button>
+        <button type="button" id="vor-sequence" aria-pressed="false">
+          <span class="vor-long" data-i18n="vor.sequencePlay"></span>
+          <span class="vor-short" data-i18n="vor.sequenceShort"></span>
+        </button>
+        <button type="button" id="vor-ewald-open" aria-pressed="false">
+          <span class="vor-long" data-i18n="vor.ewaldOpen"></span>
+          <span class="vor-short" data-i18n="vor.ewaldShort"></span>
+        </button>
+        <button type="button" id="vor-more" class="vor-more" aria-expanded="false">
+          <span class="vor-long" data-i18n="vor.more"></span>
+          <span class="vor-short" data-i18n="vor.moreShort"></span>
+        </button>
       </div>
       <div class="vor-scroll" id="vor-tools">
         <div class="vor-extra" id="vor-extra"></div>
@@ -68,6 +77,7 @@ workspace.innerHTML = `
           <button type="button" data-hypo="off" data-i18n="vor.hypoOff"></button>
           <button type="button" data-hypo="right" data-i18n="vor.hypoRight"></button>
           <button type="button" data-hypo="left" data-i18n="vor.hypoLeft"></button>
+          <button type="button" data-hypo="both" data-i18n="vor.hypoBoth"></button>
         </div>
       </div>
     </div>
@@ -92,6 +102,11 @@ const velocityInput = workspace.querySelector<HTMLInputElement>('#vor-velocity')
 const yawInput = workspace.querySelector<HTMLInputElement>('#vor-yaw')!;
 const board = workspace.querySelector<HTMLElement>('#vor-board')!;
 mountBoard(board);
+const stage = workspace.querySelector('.vor-stage');
+const ewaldPanel = board.querySelector('#vor-ewald');
+const nameCard = board.querySelector('#vor-pop');
+if (stage && ewaldPanel) stage.append(ewaldPanel);
+if (stage && nameCard) stage.append(nameCard);
 
 const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
   { id: 'yaw-left', key: 'vor.yawLeft', axis: [0, 0, 1] },
@@ -124,7 +139,7 @@ dragHost.innerHTML = `
 applyI18n(workspace);
 
 type DragMode = 'view' | 'head';
-type Hypo = 'off' | 'right' | 'left';
+type Hypo = 'off' | 'right' | 'left' | 'both';
 type Preset = keyof typeof ORBIT_VIEWS;
 
 let bundle: VorBundle | null = null;
@@ -182,7 +197,12 @@ function velocity(): number {
 
 function canalScale(): Record<string, number> {
   if (hypo === 'off') return {};
-  const ids = hypo === 'right' ? ['rhc', 'rac', 'rpc'] : ['lhc', 'lac', 'lpc'];
+  const ids =
+    hypo === 'both'
+      ? ['rhc', 'rac', 'rpc', 'lhc', 'lac', 'lpc']
+      : hypo === 'right'
+        ? ['rhc', 'rac', 'rpc']
+        : ['lhc', 'lac', 'lpc'];
   const scale: Record<string, number> = {};
   for (const id of ids) scale[id] = 0;
   return scale;
@@ -305,10 +325,17 @@ function paintChrome(): void {
   if (inhibition) inhibition.setAttribute('aria-pressed', includeInhibition ? 'true' : 'false');
   const sequenceBtn = workspace.querySelector<HTMLButtonElement>('#vor-sequence');
   if (sequenceBtn) {
-    sequenceBtn.dataset.i18n = seqPlaying ? 'vor.sequencePause' : 'vor.sequencePlay';
-    sequenceBtn.textContent = t(sequenceBtn.dataset.i18n);
+    const label = t(seqPlaying ? 'vor.sequencePause' : 'vor.sequencePlay');
+    const short = t(seqPlaying ? 'vor.sequencePauseShort' : 'vor.sequenceShort');
+    const long = sequenceBtn.querySelector('.vor-long');
+    const brief = sequenceBtn.querySelector('.vor-short');
+    if (long) long.textContent = label;
+    if (brief) brief.textContent = short;
+    sequenceBtn.setAttribute('aria-label', label);
     sequenceBtn.setAttribute('aria-pressed', seqPlaying ? 'true' : 'false');
   }
+  document.querySelector('#vor-ewald-open')?.setAttribute('aria-label', t('vor.ewaldOpen'));
+  document.querySelector('#vor-more')?.setAttribute('aria-label', t('vor.more'));
   document.body.classList.toggle('is-schematic', schematic);
   refreshLabels();
   refreshSheet();
@@ -377,7 +404,7 @@ sheet.addEventListener('click', (event) => {
     refreshSheet();
     return;
   }
-  if (button.dataset.hypo === 'off' || button.dataset.hypo === 'right' || button.dataset.hypo === 'left') {
+  if (button.dataset.hypo === 'off' || button.dataset.hypo === 'right' || button.dataset.hypo === 'left' || button.dataset.hypo === 'both') {
     hypo = button.dataset.hypo;
     syncSheetControls();
   }
@@ -433,7 +460,7 @@ toolbar.addEventListener('pointerup', releaseManeuver);
 toolbar.addEventListener('pointercancel', releaseManeuver);
 toolbar.addEventListener('click', (event) => {
   const hypoBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
-  if (hypoBtn && (hypoBtn.dataset.hypo === 'off' || hypoBtn.dataset.hypo === 'right' || hypoBtn.dataset.hypo === 'left')) {
+  if (hypoBtn && (hypoBtn.dataset.hypo === 'off' || hypoBtn.dataset.hypo === 'right' || hypoBtn.dataset.hypo === 'left' || hypoBtn.dataset.hypo === 'both')) {
     hypo = hypoBtn.dataset.hypo;
     syncSheetControls();
     return;
@@ -459,11 +486,70 @@ document.querySelector<HTMLInputElement>('#vor-accel')?.addEventListener('input'
   headAccel = Number((event.target as HTMLInputElement).value) || 0;
   maneuver = null;
 });
+document.querySelector('#vor-ewald')?.addEventListener('click', (event) => {
+  const hypoBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
+  const choice = hypoBtn?.dataset.hypo;
+  if (choice === 'off' || choice === 'right' || choice === 'left' || choice === 'both') {
+    hypo = choice;
+    syncSheetControls();
+  }
+});
 document.querySelector('#vor-ewald-open')?.addEventListener('click', () => {
   document.body.classList.toggle('is-ewald');
   const open = document.body.classList.contains('is-ewald');
   document.querySelector('#vor-ewald-open')?.setAttribute('aria-pressed', open ? 'true' : 'false');
+  placeEwald();
 });
+window.addEventListener('resize', () => {
+  placePop();
+  placeEwald();
+});
+
+function placeEwald(): void {
+  const panel = document.querySelector<HTMLElement>('#vor-ewald');
+  if (!panel) return;
+  const bar = toolbar.getBoundingClientRect();
+  const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
+  const pop = document.querySelector<HTMLElement>('#vor-pop');
+  const popBox = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
+  const top = Math.max(8, bar.bottom + 8, popBox && popBox.height > 8 ? popBox.bottom + 6 : 0);
+  const landscape = window.innerWidth > window.innerHeight && window.innerHeight <= 500;
+  const wide = window.innerWidth >= 1100;
+  panel.style.top = `${top}px`;
+  panel.style.bottom = 'auto';
+  if (landscape && svg && svg.right < window.innerWidth - 80) {
+    panel.style.left = `${Math.round(svg.right + 6)}px`;
+    panel.style.right = '8px';
+    panel.style.width = 'auto';
+  } else if (wide) {
+    panel.style.left = '16px';
+    panel.style.right = 'auto';
+    panel.style.width = '340px';
+  } else {
+    panel.style.left = '8px';
+    panel.style.right = '8px';
+    panel.style.width = 'auto';
+  }
+  const sheetBox = sheet.getBoundingClientRect();
+  const sheetOpen = sheetBox.height > 8 && getComputedStyle(sheet).display !== 'none' && !document.body.classList.contains('is-ewald');
+  const bottomLimit = sheetOpen ? sheetBox.top : window.innerHeight;
+  panel.style.maxHeight = `${Math.max(160, bottomLimit - top - 8)}px`;
+}
+
+function placePop(): void {
+  const pop = document.querySelector<HTMLElement>('#vor-pop');
+  const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
+  if (!pop || !svg) return;
+  const bar = toolbar.getBoundingClientRect();
+  const landscape = window.innerWidth > window.innerHeight && svg.right < window.innerWidth - 80;
+  if (!landscape) return;
+  pop.style.left = `${Math.round(svg.right + 6)}px`;
+  pop.style.right = '8px';
+  pop.style.top = `${Math.round(bar.bottom + 4)}px`;
+  pop.style.width = 'auto';
+  pop.style.maxWidth = 'none';
+  pop.style.maxHeight = '72px';
+}
 document.querySelector<HTMLInputElement>('#vor-cutoff')?.addEventListener('input', (event) => {
   const value = Number((event.target as HTMLInputElement).value);
   if (bundle && Number.isFinite(value)) bundle.params.inhibitorySaturationDegPerSec.value = value;
@@ -861,7 +947,7 @@ function paintPathway(real = 0): void {
   const deflection = state.deflection[canal] ?? 0;
   const firing = state.firing[canal] ?? baseline;
   const extra = Math.abs(firing - baseline);
-  const broken = new Set(brokenIds(hypo));
+  const broken = new Set(hypo === 'both' ? [...brokenIds('right'), ...brokenIds('left')] : brokenIds(hypo));
   const nominalEyes = seqPinned && seqIndex === 8 && !yawing;
   paintBoard(board, {
     steps,
@@ -891,6 +977,8 @@ function paintPopover(): void {
   if (!pop || !bundle) return;
   const node = selected ? bundle.graph.nodes.find((item) => item.id === selected) : undefined;
   pop.hidden = !node;
+  placePop();
+  if (document.body.classList.contains('is-ewald')) placeEwald();
   const en = pop.querySelector('.vor-pop-en');
   const ko = pop.querySelector('.vor-pop-ko');
   if (en) en.textContent = node?.nameEn ?? '';
@@ -901,9 +989,8 @@ let gainKey = '';
 let gainPair = { right: 1, left: 1 };
 
 function lesionScale(): Record<string, number> | undefined {
-  if (hypo === 'right') return { rhc: 0, rac: 0, rpc: 0 };
-  if (hypo === 'left') return { lhc: 0, lac: 0, lpc: 0 };
-  return undefined;
+  if (hypo === 'off') return undefined;
+  return canalScale();
 }
 
 function paintEwald(): void {
@@ -939,15 +1026,13 @@ function paintEwald(): void {
   const slowH = horizontalSlowPhase(eye[2]);
   const vert = verticalFastPhase(eye[1]);
   const pole = torsionalSlowUpperPole(eye[0]);
-  const parts = [
-    `${t('vor.gainRight')} ${gainPair.right.toFixed(2)}`,
-    `${t('vor.gainLeft')} ${gainPair.left.toFixed(2)}`,
-  ];
-  if (judge.rightLow) parts.push(`${t('vor.patientRight')} ${t('vor.abnormal')}`);
-  if (judge.leftLow) parts.push(`${t('vor.patientLeft')} ${t('vor.abnormal')}`);
-  if (judge.asymmetric) parts.push(t('vor.gap'));
-  if (judge.bvp) parts.push(t('vor.bvp'));
-  if (vhitNumbers.numbersAreGradeC) parts.push(t('vor.institution'));
+  const low = document.querySelector('#vor-rule-low');
+  const gap = document.querySelector('#vor-rule-gap');
+  const bvp = document.querySelector('#vor-rule-bvp');
+  if (low) low.textContent = `${t('vor.gainRight')} ${gainPair.right.toFixed(2)} · ${t('vor.gainLeft')} ${gainPair.left.toFixed(2)}${judge.rightLow || judge.leftLow ? ` · ${t('vor.abnormal')}` : ''}`;
+  if (gap) gap.textContent = `${t('vor.gap')} ${Math.abs(gainPair.right - gainPair.left).toFixed(2)}${judge.asymmetric ? ` · ${t('vor.abnormal')}` : ''}`;
+  if (bvp) bvp.textContent = `${t('vor.bvp')}${judge.bvp ? ` · ${t('vor.abnormal')}` : ''}`;
+  const parts: string[] = [];
   if (slowH !== 'none') parts.push(`${t('vor.nystagmus')} ${nystagmusSide(slowH) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
   if (vert !== 'none') parts.push(`${t('vor.fastVertical')} ${vert === 'up' ? t('vor.fastUp') : t('vor.fastDown')}`);
   if (pole !== 'none') parts.push(`${t('vor.fastTorsion')} ${torsionalFastPhase(pole) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);

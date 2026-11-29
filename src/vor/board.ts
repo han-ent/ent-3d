@@ -62,10 +62,21 @@ export function mountBoard(host: HTMLElement): void {
       <p class="vor-legend"><span data-i18n="vor.legendFast"></span> <span data-i18n="vor.legendSide"></span> <span data-i18n="vor.legendTorsion"></span></p>
       <label class="vor-accel"><span data-i18n="vor.patientLeft"></span><input id="vor-accel" type="range" min="-800" max="800" step="20" value="0"><span data-i18n="vor.patientRight"></span><output id="vor-accel-read">0 °/s²</output></label>
       <label class="vor-cutoff"><span data-i18n="vor.cutoff"></span><input id="vor-cutoff" type="range" min="20" max="150" step="5" value="60"><output id="vor-cutoff-read">60 °/s</output><span class="vor-grade-c" data-i18n="vor.institution"></span></label>
+      <div class="vor-seg" id="vor-ewald-lesion">
+        <button type="button" data-hypo="off" data-i18n="vor.hypoOff"></button>
+        <button type="button" data-hypo="right" data-i18n="vor.hypoRight"></button>
+        <button type="button" data-hypo="left" data-i18n="vor.hypoLeft"></button>
+        <button type="button" data-hypo="both" data-i18n="vor.hypoBoth"></button>
+      </div>
       <div class="vor-bars">
         <span>R <output id="vor-fire-r">0</output></span><div class="vor-ewald-bar"><div id="vor-bar-r"></div></div>
         <span>L <output id="vor-fire-l">0</output></span><div class="vor-ewald-bar"><div id="vor-bar-l"></div></div>
       </div>
+      <ul class="vor-vhit-rules">
+        <li><span id="vor-rule-low"></span> <span class="vor-grade-c" data-i18n="vor.institution"></span></li>
+        <li><span id="vor-rule-gap"></span> <span class="vor-grade-c" data-i18n="vor.institution"></span></li>
+        <li><span id="vor-rule-bvp"></span> <span class="vor-grade-c" data-i18n="vor.institution"></span></li>
+      </ul>
       <p id="vor-vhit" class="vor-vhit"></p>
     </section>
   `;

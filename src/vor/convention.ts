@@ -27,8 +27,8 @@ export function nystagmusSide(slowPhaseTo: PatientSide): PatientSide {
  * Positive Reid Z is toward the patient's left, matching the engine.
  */
 export function horizontalSlowPhase(eyeZDegPerSec: number): PatientSide | 'none' {
-  if (eyeZDegPerSec > 0) return 'left';
-  if (eyeZDegPerSec < 0) return 'right';
+  if (eyeZDegPerSec > 2) return 'left';
+  if (eyeZDegPerSec < -2) return 'right';
   return 'none';
 }
 
@@ -42,8 +42,8 @@ export function torsionalFastPhase(upperPoleSlow: PatientSide): PatientSide {
  * (nose-down pitch, the existing pitch test). The fast phase is the opposite.
  */
 export function verticalFastPhase(slowYDegPerSec: number): 'up' | 'down' | 'none' {
-  if (slowYDegPerSec < -0.5) return 'down';
-  if (slowYDegPerSec > 0.5) return 'up';
+  if (slowYDegPerSec < -2) return 'down';
+  if (slowYDegPerSec > 2) return 'up';
   return 'none';
 }
 
@@ -52,7 +52,7 @@ export function verticalFastPhase(slowYDegPerSec: number): 'up' | 'down' | 'none
  * is the direction produced by the right superior oblique (upper pole toward the patient's left).
  */
 export function torsionalSlowUpperPole(slowXDegPerSec: number): PatientSide | 'none' {
-  if (slowXDegPerSec < -0.5) return 'left';
-  if (slowXDegPerSec > 0.5) return 'right';
+  if (slowXDegPerSec < -2) return 'left';
+  if (slowXDegPerSec > 2) return 'right';
   return 'none';
 }

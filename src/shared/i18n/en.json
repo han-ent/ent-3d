@@ -244,5 +244,10 @@
   "vor.fastVertical": "Vertical fast phase",
   "vor.fastTorsion": "Upper-pole fast phase",
   "vor.fastUp": "up",
-  "vor.fastDown": "down"
+  "vor.fastDown": "down",
+  "vor.sequenceShort": "Play",
+  "vor.sequencePauseShort": "Stop",
+  "vor.ewaldShort": "E",
+  "vor.moreShort": "…",
+  "vor.hypoBoth": "Both"
 }

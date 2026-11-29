@@ -244,5 +244,10 @@
   "vor.fastVertical": "수직 빠른 성분",
   "vor.fastTorsion": "상극 빠른 성분",
   "vor.fastUp": "위",
-  "vor.fastDown": "아래"
+  "vor.fastDown": "아래",
+  "vor.sequenceShort": "재생",
+  "vor.sequencePauseShort": "멈춤",
+  "vor.ewaldShort": "에",
+  "vor.moreShort": "…",
+  "vor.hypoBoth": "양쪽"
 }
