@@ -166,7 +166,7 @@
   "vor.loading": "Loading…",
   "vor.loadError": "The VOR data could not be read.",
   "vor.sheetEmpty": "Tap a structure",
-  "vor.frameNote": "Top view, nose up. The left of the screen is the patient's right.",
+  "vor.frameNote": "CT view from the feet, nose up. Screen left is the patient's right.",
   "vor.yawLeft": "Yaw L",
   "vor.yawRight": "Yaw R",
   "vor.pitchDown": "Pitch down",

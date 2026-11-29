@@ -257,7 +257,7 @@ export function paintBoard(host: HTMLElement, paint: BoardPaint): void {
 function paintRoster(host: HTMLElement, paint: BoardPaint): void {
   const roster = host.querySelector('[data-roster]');
   if (!roster) return;
-  const boxes = stationLabels(paint.turn);
+  const boxes = [...stationLabels(paint.turn)].sort((a, b) => a.n - b.n);
   if (roster.childElementCount !== boxes.length) {
     roster.innerHTML = boxes
       .map((box) => {
@@ -271,6 +271,7 @@ function paintRoster(host: HTMLElement, paint: BoardPaint): void {
     if (!box) return;
     const id = paint.steps.find((step) => step.n === box.n)?.nodes.find((node) => node.tone === 'warm')?.id;
     if (id) button.dataset.station = id;
+    button.dataset.step = String(box.n);
     const lines = labelLines(box, paint.lang);
     const en = button.querySelector('.vor-chip-en');
     const ko = button.querySelector('.vor-chip-ko');
@@ -280,6 +281,7 @@ function paintRoster(host: HTMLElement, paint: BoardPaint): void {
       ko.toggleAttribute('hidden', lines.sub.length === 0);
     }
     button.classList.toggle('is-now', paint.current === box.n);
+    button.classList.toggle('is-on', paint.current > 0 ? box.n === paint.current : false);
   });
 }
 

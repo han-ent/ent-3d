@@ -10,7 +10,7 @@ import { createState, driveOrder, modelNumbers, step, type VorState } from './en
 import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
-import { hitStation } from './hit';
+import { hitStation, separateStations } from './hit';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
@@ -270,9 +270,11 @@ function paintChrome(): void {
   document.title = `${t('vor.title')} · ENT 3D`;
   applyI18n(header);
   applyI18n(workspace);
-  maneuverHost.querySelectorAll<HTMLButtonElement>('[data-maneuver]').forEach((button) => {
+  toolbar.querySelectorAll<HTMLButtonElement>('[data-maneuver]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.maneuver === maneuver ? 'true' : 'false');
   });
+  const schematicBtn = workspace.querySelector<HTMLButtonElement>('#vor-schematic');
+  if (schematicBtn) schematicBtn.setAttribute('aria-pressed', schematic ? 'true' : 'false');
   viewHost.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.view === preset ? 'true' : 'false');
   });
@@ -449,12 +451,19 @@ workspace.querySelector('#vor-schematic')?.addEventListener('click', () => {
 });
 board.addEventListener('click', (event) => {
   const station = (event.target as HTMLElement).closest<HTMLElement>('[data-station]');
-  if (station?.dataset.station) {
-    selected = station.dataset.station;
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
+  if (station?.dataset.station) selected = station.dataset.station;
+  if (button?.classList.contains('vor-chip')) {
+    seqIndex = Math.max(0, Number(button.dataset.step) - 1);
+    seqPlaying = false;
+    seqPinned = true;
+    paintChrome();
+    return;
+  }
+  if (station?.dataset.station && !button) {
     refreshSheet();
     return;
   }
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
   if (!button) return;
   seqIndex = Math.max(0, Number(button.dataset.step) - 1);
   seqPlaying = false;
@@ -499,11 +508,13 @@ board.addEventListener('pointercancel', () => {
 
 function stationUnder(x: number, y: number): string | null {
   const targets: { id: string; cx: number; cy: number; rw: number; rh: number }[] = [];
-  board.querySelectorAll<SVGGraphicsElement>('[data-spot], [data-node]').forEach((spot) => {
-    const id = spot.dataset.spot ?? spot.dataset.node ?? '';
-    if (!id) return;
+  const spots = [...board.querySelectorAll<SVGGraphicsElement>('[data-spot]')];
+  spots.sort((a, b) => Number(b.classList.contains('is-now') || b.classList.contains('is-warm')) - Number(a.classList.contains('is-now') || a.classList.contains('is-warm')));
+  for (const spot of spots) {
+    const id = spot.dataset.spot ?? '';
+    if (!id) continue;
     const rect = spot.getBoundingClientRect();
-    if (rect.width < 1 && rect.height < 1) return;
+    if (rect.width < 1 && rect.height < 1) continue;
     targets.push({
       id,
       cx: rect.left + rect.width / 2,
@@ -511,8 +522,8 @@ function stationUnder(x: number, y: number): string | null {
       rw: rect.width,
       rh: rect.height,
     });
-  });
-  return hitStation(x, y, targets);
+  }
+  return hitStation(x, y, separateStations(targets));
 }
 
 viewHost.addEventListener('click', (event) => {

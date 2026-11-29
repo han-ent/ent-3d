@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hitStation } from '../src/vor/hit';
+import { hitStation, separateStations } from '../src/vor/hit';
 import { afterSequenceTick, spikeCount, tonesForDisplay } from '../src/vor/sequence';
 import { boxesOverlap, labelLines, PHONE_EN_PX, PHONE_KO_PX, placeNameChips, stationLabels } from '../src/vor/station-label';
 import { placeStepButtons, stepRowFits } from '../src/vor/step-row';
@@ -36,8 +36,8 @@ describe('phone nameplates', () => {
     expect(PHONE_EN_PX).toBeGreaterThanOrEqual(11);
     expect(PHONE_KO_PX).toBeGreaterThanOrEqual(10);
     const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
-    expect(css).toContain('.vor-chip-en { font-size: 11px;');
-    expect(css).toContain('.vor-chip-ko { font-size: 10px;');
+    expect(css).toMatch(/\.vor-chip-en \{[^}]*font-size: 11px/);
+    expect(css).toMatch(/\.vor-chip-ko \{[^}]*font-size: 10px/);
     expect(css).toContain('.vor-name-main { font-size: 15px;');
     expect(css).toContain('.vor-name-sub { font-size: 13px;');
     const labels = stationLabels('right');
@@ -82,15 +82,46 @@ describe('firing marks and taps', () => {
     expect(shown.get('lhc')).toBe('cool');
   });
 
-  it('hits an ellipse from a 44px pad, not only a circle', () => {
-    const stations = [{ id: 'rvn-h', cx: 100, cy: 100, rw: 12, rh: 8 }];
-    expect(hitStation(118, 100, stations)).toBe('rvn-h');
-    expect(hitStation(140, 100, stations)).toBeNull();
+  it('keeps a tap 16px off centre on that station when the neighbour is farther', () => {
+    const stations = [
+      { id: 'rhc', cx: 0, cy: 0, rw: 80, rh: 40 },
+      { id: 'amp', cx: 48, cy: 0, rw: 200, rh: 80 },
+    ];
+    expect(hitStation(16, 0, stations)).toBe('rhc');
+    expect(hitStation(32, 0, stations)).toBe('amp');
+    expect(hitStation(16, 0, separateStations(stations, 24))).toBe('rhc');
+  });
+
+  it('does not let a wide shape steal a nearer nucleus', () => {
+    const stations = [
+      { id: 'nerve', cx: 40, cy: 0, rw: 160, rh: 40 },
+      { id: 'mvn', cx: 0, cy: 0, rw: 10, rh: 8 },
+    ];
+    expect(hitStation(8, 0, stations)).toBe('mvn');
   });
 
   it('ends playback on the last step and stops when asked', () => {
     expect(afterSequenceTick(7)).toEqual({ index: 8, playing: true });
     expect(afterSequenceTick(8)).toEqual({ index: 8, playing: false });
+  });
+});
+
+describe('view caption and advanced buttons', () => {
+  it('describes the drawing as a feet-up CT view, patient right on screen left', () => {
+    const en = JSON.parse(readFileSync(resolve(import.meta.dirname, '../src/shared/i18n/en.json'), 'utf8'));
+    const ko = JSON.parse(readFileSync(resolve(import.meta.dirname, '../src/shared/i18n/ko.json'), 'utf8'));
+    expect(en['vor.frameNote']).toMatch(/feet/i);
+    expect(en['vor.frameNote']).toMatch(/screen left/i);
+    expect(en['vor.frameNote']).not.toMatch(/from above/i);
+    expect(ko['vor.frameNote']).toContain('화면 왼쪽');
+    expect(ko['vor.frameNote']).toMatch(/CT|발/);
+  });
+
+  it('marks every maneuver button pressed, including the advanced row', () => {
+    const main = readFileSync(resolve(import.meta.dirname, '../src/vor/main.ts'), 'utf8');
+    expect(main).toContain("toolbar.querySelectorAll<HTMLButtonElement>('[data-maneuver]')");
+    const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
+    expect(css).toContain('.vor-toolbar button[aria-pressed="true"]');
   });
 });
 
