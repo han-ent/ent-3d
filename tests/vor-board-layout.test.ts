@@ -140,7 +140,7 @@ describe('view caption and advanced buttons', () => {
     expect(css).toContain('.vor-ewald-bar { height: 14px;');
     expect(css).not.toContain('.vor-bar { height: 14px;');
     expect(css).toContain('right: calc(23vw + 64px)');
-    expect(css).toContain('@media (max-width: 959px) {\n  body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }\n}');
+    expect(css).toContain('@media (max-width: 767px) {\n  body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }\n}');
     expect(css).not.toMatch(/^body\.is-ewald \.vor-sheet/m);
     expect(css).toContain('max-height: none;');
     expect(css).toContain('.vor-vhit-rules .vor-grade-c.is-live');

@@ -217,4 +217,51 @@ describe('Ewald controls stay hittable', () => {
       await page.close();
     }
   }, 60_000);
+
+  it('shows the whole Ewald panel beside the diagram and the description', async () => {
+    for (const [width, height] of [
+      [960, 800],
+      [1000, 800],
+      [1100, 800],
+      [820, 1180],
+      [1280, 800],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      await page.click('#vor-ewald-open');
+      const result = await page.evaluate(() => {
+        const panel = document.querySelector('.vor-ewald');
+        const diagram = document.querySelector('.vor-board-svg');
+        const texts = [...document.querySelectorAll('.vor-sheet h2, .vor-sheet-lead, .vor-sheet .vor-note')];
+        if (!(panel instanceof HTMLElement) || !diagram || texts.length === 0) return { missing: true };
+        const panelBox = panel.getBoundingClientRect();
+        const diagramBox = diagram.getBoundingClientRect();
+        const hits = (a: DOMRect, b: DOMRect) =>
+          a.width > 1 && b.width > 1 && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const textBoxes = texts.map((el) => el.getBoundingClientRect());
+        const controls = ['vor-accel', 'vor-cutoff', 'vor-cutoff-read', 'vor-bar-r', 'vor-bar-l', 'vor-fire-r', 'vor-fire-l'].map((id) => {
+          const el = document.getElementById(id);
+          const box = el?.getBoundingClientRect();
+          return !box || box.bottom > panelBox.bottom + 1 || box.top < panelBox.top - 1 || box.height < 1;
+        });
+        return {
+          missing: false,
+          fits: panel.scrollHeight <= panel.clientHeight + 1,
+          overDiagram: hits(panelBox, diagramBox),
+          overText: textBoxes.some((box) => hits(panelBox, box)),
+          textSeen: textBoxes.every((box) => box.height > 8 && box.top >= 0 && box.bottom <= window.innerHeight + 1),
+          diagramSeen: diagramBox.width > 120 && diagramBox.height > 120,
+          controlsClipped: controls.some(Boolean),
+        };
+      });
+      expect(result.missing, `${width}x${height}`).toBe(false);
+      expect(result.fits, `${width}x${height} fit`).toBe(true);
+      expect(result.overDiagram, `${width}x${height} diagram`).toBe(false);
+      expect(result.overText, `${width}x${height} text`).toBe(false);
+      expect(result.textSeen, `${width}x${height} text visible`).toBe(true);
+      expect(result.diagramSeen, `${width}x${height} diagram visible`).toBe(true);
+      expect(result.controlsClipped, `${width}x${height} controls`).toBe(false);
+      await page.close();
+    }
+  }, 60_000);
 });

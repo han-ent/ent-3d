@@ -1,16 +1,23 @@
 export type FrameBox = { left: number; top: number; width: number; height: number };
 
 export type EwaldFrame = {
+  /** Flow places the panel in the side column under the description. Fixed overlays the phone. */
+  mode: 'flow' | 'fixed';
   left: number;
   top: number;
   width: number;
   height: number;
   maxHeight: number;
-  /** Phones hide the bottom sheet so it cannot cover the panel. Desktop keeps the sheet column. */
+  /** Phones hide the bottom sheet so it cannot cover the panel. Wider screens keep the description. */
   hideSheet: boolean;
 };
 
-/** Where the open Ewald panel sits. Desktop docks it on the sheet and leaves the diagram clear. */
+/** Tablets and desktops share a side column. Phones and short landscape stay overlaid. */
+export function ewaldSharesColumn(viewportWidth: number, viewportHeight: number): boolean {
+  return viewportWidth >= 768 && viewportHeight >= 600;
+}
+
+/** Where the open Ewald panel sits. A shared column leaves the diagram and the description clear. */
 export function ewaldFrame(input: {
   viewportWidth: number;
   viewportHeight: number;
@@ -18,16 +25,8 @@ export function ewaldFrame(input: {
   diagramRight: number;
   sheet: FrameBox;
 }): EwaldFrame {
-  const desktop = input.viewportWidth >= 960 && input.sheet.width > 8 && input.sheet.height > 8;
-  if (desktop) {
-    return {
-      left: input.sheet.left,
-      top: input.sheet.top,
-      width: input.sheet.width,
-      height: input.sheet.height,
-      maxHeight: input.sheet.height,
-      hideSheet: false,
-    };
+  if (ewaldSharesColumn(input.viewportWidth, input.viewportHeight)) {
+    return { mode: 'flow', left: 0, top: 0, width: 0, height: 0, maxHeight: 0, hideSheet: false };
   }
   const top = Math.max(8, input.toolbarBottom + 8);
   const landscape =
@@ -37,6 +36,7 @@ export function ewaldFrame(input: {
   if (landscape) {
     const left = Math.round(input.diagramRight + 6);
     return {
+      mode: 'fixed',
       left,
       top,
       width: Math.max(120, input.viewportWidth - left - 8),
@@ -46,6 +46,7 @@ export function ewaldFrame(input: {
     };
   }
   return {
+    mode: 'fixed',
     left: 8,
     top,
     width: Math.max(120, input.viewportWidth - 16),

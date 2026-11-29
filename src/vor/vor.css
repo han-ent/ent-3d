@@ -498,8 +498,53 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 body.is-ewald .vor-ewald { display: block; }
-@media (max-width: 959px) {
+@media (max-width: 767px) {
   body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  body.is-ewald .vor-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 8px;
+  }
+  body.is-ewald .vor-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    min-width: 0;
+    min-height: 0;
+  }
+  body.is-ewald .vor-sheet {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: auto;
+    max-height: 240px;
+    align-self: stretch;
+    overflow: auto;
+    border-left: 1px solid var(--line);
+    border-top: 0;
+  }
+  body.is-ewald .vor-ewald {
+    grid-column: 2;
+    grid-row: 2;
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    width: auto;
+    height: auto;
+    max-height: none;
+    align-self: start;
+    overflow: visible;
+    box-shadow: none;
+  }
 }
 .vor-ewald h3 { margin: 0 0 4px; font-size: 16px; }
 .vor-ewald .vor-seg { flex-wrap: wrap; margin: 4px 0; }

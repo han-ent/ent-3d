@@ -14,7 +14,7 @@ import { hitStation } from './hit';
 import { vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
 import tableText from './content/dizziness-tests.csv?raw';
 import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase, torsionalSlowUpperPole, verticalFastPhase } from './convention';
-import { ewaldFrame } from './ewald-frame';
+import { ewaldFrame, ewaldSharesColumn } from './ewald-frame';
 import { sideGains } from './impulse';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
@@ -507,6 +507,19 @@ window.addEventListener('resize', () => {
 function placeEwald(): void {
   const panel = document.querySelector<HTMLElement>('#vor-ewald');
   if (!panel) return;
+  if (ewaldSharesColumn(window.innerWidth, window.innerHeight)) {
+    if (panel.parentElement !== workspace) workspace.append(panel);
+    panel.style.position = '';
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+    panel.style.width = '';
+    panel.style.height = '';
+    panel.style.maxHeight = '';
+    return;
+  }
+  if (stage && panel.parentElement !== stage) stage.append(panel);
   const bar = toolbar.getBoundingClientRect();
   const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
   const sheetBox = sheet.getBoundingClientRect();
@@ -517,6 +530,7 @@ function placeEwald(): void {
     diagramRight: svg?.right ?? window.innerWidth,
     sheet: { left: sheetBox.left, top: sheetBox.top, width: sheetBox.width, height: sheetBox.height },
   });
+  panel.style.position = 'fixed';
   panel.style.left = `${frame.left}px`;
   panel.style.top = `${frame.top}px`;
   panel.style.right = 'auto';
