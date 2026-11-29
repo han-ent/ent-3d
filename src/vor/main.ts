@@ -10,7 +10,8 @@ import { createState, driveOrder, modelNumbers, step, type VorState } from './en
 import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
-import { brokenIds, sequenceCaption, yawSequence, type TurnWay } from './sequence';
+import { hitStation } from './hit';
+import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
 import type { CanalFile, GraphFile, LayoutFile, ParamsFile, Vec3, VorBundle } from './types';
@@ -394,7 +395,7 @@ sheet.addEventListener('change', (event) => {
 const toolbar = workspace.querySelector<HTMLElement>('#vor-toolbar')!;
 toolbar.addEventListener('pointerdown', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-maneuver]');
-  if (!button) return;
+  if (!button || button.closest('#vor-extra')) return;
   event.preventDefault();
   maneuver = button.dataset.maneuver ?? null;
   button.setPointerCapture(event.pointerId);
@@ -402,17 +403,23 @@ toolbar.addEventListener('pointerdown', (event) => {
 });
 const releaseManeuver = (event: PointerEvent) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-maneuver]');
-  if (!button) return;
+  if (!button || button.closest('#vor-extra')) return;
   if (maneuver === button.dataset.maneuver && !(SHOT && DEMO)) maneuver = null;
   paintChrome();
 };
 toolbar.addEventListener('pointerup', releaseManeuver);
 toolbar.addEventListener('pointercancel', releaseManeuver);
 toolbar.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
-  if (!button || (button.dataset.hypo !== 'off' && button.dataset.hypo !== 'right' && button.dataset.hypo !== 'left')) return;
-  hypo = button.dataset.hypo;
-  syncSheetControls();
+  const hypoBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
+  if (hypoBtn && (hypoBtn.dataset.hypo === 'off' || hypoBtn.dataset.hypo === 'right' || hypoBtn.dataset.hypo === 'left')) {
+    hypo = hypoBtn.dataset.hypo;
+    syncSheetControls();
+    return;
+  }
+  const plane = (event.target as HTMLElement).closest<HTMLButtonElement>('#vor-extra [data-maneuver]');
+  if (!plane?.dataset.maneuver) return;
+  maneuver = maneuver === plane.dataset.maneuver ? null : plane.dataset.maneuver;
+  paintChrome();
 });
 workspace.querySelector('#vor-more')?.addEventListener('click', () => {
   const tools = workspace.querySelector('#vor-tools');
@@ -441,6 +448,12 @@ workspace.querySelector('#vor-schematic')?.addEventListener('click', () => {
   paintChrome();
 });
 board.addEventListener('click', (event) => {
+  const station = (event.target as HTMLElement).closest<HTMLElement>('[data-station]');
+  if (station?.dataset.station) {
+    selected = station.dataset.station;
+    refreshSheet();
+    return;
+  }
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
   if (!button) return;
   seqIndex = Math.max(0, Number(button.dataset.step) - 1);
@@ -449,8 +462,14 @@ board.addEventListener('click', (event) => {
   paintChrome();
 });
 let boardPointer: { x: number; y: number; yaw: number; moved: boolean } | null = null;
+function stopHeadDrag(): void {
+  if (boardPointer?.moved) yawInput.value = '0';
+  boardPointer = null;
+}
 board.addEventListener('pointerdown', (event) => {
-  if ((event.target as HTMLElement).closest('button')) return;
+  const target = event.target as HTMLElement;
+  if (target.closest('button') || !target.closest('svg')) return;
+  event.preventDefault();
   boardPointer = { x: event.clientX, y: event.clientY, yaw: Number(yawInput.value) || 0, moved: false };
   board.setPointerCapture(event.pointerId);
 });
@@ -466,37 +485,35 @@ board.addEventListener('pointermove', (event) => {
 });
 board.addEventListener('pointerup', (event) => {
   const drag = boardPointer;
-  boardPointer = null;
+  stopHeadDrag();
   if (!drag || drag.moved) return;
-  const svg = board.querySelector('svg');
-  if (!svg) return;
-  const point = svg.createSVGPoint();
-  point.x = event.clientX;
-  point.y = event.clientY;
-  const matrix = svg.getScreenCTM();
-  if (!matrix) return;
-  const at = point.matrixTransform(matrix.inverse());
-  let bestId = '';
-  let bestDist = 28;
-  board.querySelectorAll<SVGElement>('[data-spot]').forEach((spot) => {
-    const circle = spot.querySelector('circle');
-    if (!circle) return;
-    const dx = at.x - Number(circle.getAttribute('cx'));
-    const dy = at.y - Number(circle.getAttribute('cy'));
-    const dist = Math.hypot(dx, dy);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestId = spot.dataset.spot ?? '';
-    }
-  });
-  if (bestId) {
-    selected = bestId;
+  const id = stationUnder(event.clientX, event.clientY);
+  if (id) {
+    selected = id;
     refreshSheet();
   }
 });
 board.addEventListener('pointercancel', () => {
-  boardPointer = null;
+  stopHeadDrag();
 });
+
+function stationUnder(x: number, y: number): string | null {
+  const targets: { id: string; cx: number; cy: number; rw: number; rh: number }[] = [];
+  board.querySelectorAll<SVGGraphicsElement>('[data-spot], [data-node]').forEach((spot) => {
+    const id = spot.dataset.spot ?? spot.dataset.node ?? '';
+    if (!id) return;
+    const rect = spot.getBoundingClientRect();
+    if (rect.width < 1 && rect.height < 1) return;
+    targets.push({
+      id,
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+      rw: rect.width,
+      rh: rect.height,
+    });
+  });
+  return hitStation(x, y, targets);
+}
 
 viewHost.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-view]');
@@ -746,47 +763,63 @@ function paintPathway(real = 0): void {
   const sheetCovers = sheetBox.top < stageBox.bottom - 8 && sheetBox.bottom > stageBox.bottom - 8 && sheetBox.left < stageBox.right - 8;
   board.style.top = `${Math.max(0, toolbarBox.bottom - stageBox.top)}px`;
   board.style.bottom = sheetCovers ? `${Math.max(0, stageBox.bottom - sheetBox.top)}px` : '0px';
+  const wasPlaying = seqPlaying;
   if (seqPlaying && !seqPinned) {
     seqAcc += real;
     if (seqAcc >= 0.7 / Math.max(speed, 0.2)) {
       seqAcc = 0;
-      if (seqIndex >= 8) seqPlaying = false;
-      else seqIndex += 1;
+      const next = afterSequenceTick(seqIndex);
+      seqIndex = next.index;
+      seqPlaying = next.playing;
     }
   }
+  if (wasPlaying && !seqPlaying) paintChrome();
   const turn = pathwayTurn();
   const steps = yawSequence(turn);
-  const yawing = Math.abs(omegaNow()[2]) > 8 && Math.abs(omegaNow()[2]) >= Math.abs(omegaNow()[0]) && Math.abs(omegaNow()[2]) >= Math.abs(omegaNow()[1]);
+  const omega = omegaNow();
+  const yawing = Math.abs(omega[2]) > 8 && Math.abs(omega[2]) >= Math.abs(omega[0]) && Math.abs(omega[2]) >= Math.abs(omega[1]);
+  const otherPlane = Boolean(maneuver && !maneuver.startsWith('yaw'));
   const stepping = seqPlaying || seqPinned;
   const revealed = stepping ? seqIndex + 1 : 9;
   const current = stepping ? seqIndex + 1 : 0;
   const lang = getLabelLang();
   const step = steps[Math.max(0, (stepping ? seqIndex : 8))];
-  const line = yawing || stepping ? sequenceCaption(step, lang) : { main: t('vor.sequenceIdle'), sub: lang.en && lang.ko ? t('vor.sequenceIdleKo') : undefined };
-  if (!lang.ko && !stepping && !yawing) line.sub = undefined;
-  if (!lang.en && !stepping && !yawing) {
+  const line = otherPlane
+    ? { main: t('vor.planeIn3d'), sub: lang.en && lang.ko ? t('vor.planeIn3dKo') : undefined }
+    : yawing || stepping
+      ? sequenceCaption(step, lang)
+      : { main: t('vor.sequenceIdle'), sub: lang.en && lang.ko ? t('vor.sequenceIdleKo') : undefined };
+  if (!lang.ko && !stepping && !yawing && !otherPlane) line.sub = undefined;
+  if (!lang.en && !stepping && !yawing && !otherPlane) {
     line.main = t('vor.sequenceIdleKo');
+    line.sub = undefined;
+  }
+  if (otherPlane && !lang.en) {
+    line.main = t('vor.planeIn3dKo');
     line.sub = undefined;
   }
   const canal = turn === 'right' ? 'rhc' : 'lhc';
   const deflection = state.deflection[canal] ?? 0;
   const firing = state.firing[canal] ?? baseline;
-  const driven = Math.abs(firing - baseline) > 4;
+  const extra = Math.abs(firing - baseline);
+  const broken = new Set(brokenIds(hypo));
+  const nominalEyes = seqPinned && seqIndex === 8 && !yawing;
   paintBoard(board, {
     steps,
     revealed,
     current,
-    broken: new Set(brokenIds(hypo)),
-    gazePx: state.eyePos.right[2] * 1.5,
-    cupulaDeg: Math.abs(deflection) < 4 && yawing ? (turn === 'right' ? 16 : -16) : deflection * 0.45,
-    flow: yawing ? (turn === 'right' ? 1 : -1) : Math.sign(deflection),
-    rate: driven ? Math.max(0, Math.min(1, Math.abs(firing - baseline) / 70)) : stepping ? 0.75 : 0,
+    broken,
+    gazePx: nominalEyes ? (turn === 'right' ? 18 : -18) : state.eyePos.right[2] * 1.5,
+    cupulaDeg: Math.abs(deflection) < 4 && (yawing || nominalEyes) ? (turn === 'right' ? 16 : -16) : deflection * 0.45,
+    flow: yawing || nominalEyes ? (turn === 'right' ? 1 : -1) : Math.sign(deflection),
+    rate: extra > 4 ? Math.min(1, extra / 450) : stepping ? 0.2 : 0,
+    spikes: broken.has(canal) ? 0 : spikeCount(extra > 4 ? extra : stepping ? 80 : 0),
     insetSide: turn,
     lang: getLabelLang(),
     captionMain: line.main,
     captionSub: line.sub ?? '',
     progress: stepping ? steps[Math.min(seqIndex, 8)].ms / 15 : yawing ? 1 : 0,
-    activeNodes: yawing || stepping ? activeTones(steps, revealed) : new Map(),
+    activeNodes: yawing || stepping ? tonesForDisplay(activeTones(steps, revealed), broken, turn) : new Map(),
     turn,
   });
 }

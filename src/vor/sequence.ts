@@ -196,3 +196,31 @@ export function brokenIds(lesion: 'off' | 'right' | 'left'): string[] {
 }
 
 export const SEQUENCE_END_MS = 15;
+
+/** Extra spikes above rest. Full scale is about 300 °/s, not the old 4-dot ceiling near 45 °/s. */
+export function spikeCount(extraSpikes: number, max = 12): number {
+  const rate = Math.min(1, Math.max(0, extraSpikes) / 450);
+  return Math.round(rate * max);
+}
+
+/** A dead canal does not light the excitatory chain that starts there. */
+export function tonesForDisplay(
+  tones: ReadonlyMap<string, 'warm' | 'cool'>,
+  broken: ReadonlySet<string>,
+  turn: TurnWay,
+): Map<string, 'warm' | 'cool'> {
+  const canal = turn === 'right' ? 'rhc' : 'lhc';
+  if (!broken.has(canal)) return new Map(tones);
+  const next = new Map<string, 'warm' | 'cool'>();
+  for (const [id, tone] of tones) {
+    if (tone === 'warm') continue;
+    next.set(id, tone);
+  }
+  return next;
+}
+
+/** One beat of the step-through. The last step ends the playback. */
+export function afterSequenceTick(index: number, last = 8): { index: number; playing: boolean } {
+  if (index >= last) return { index, playing: false };
+  return { index: index + 1, playing: true };
+}

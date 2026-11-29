@@ -166,7 +166,7 @@
   "vor.loading": "Loading…",
   "vor.loadError": "The VOR data could not be read.",
   "vor.sheetEmpty": "Tap a structure",
-  "vor.frameNote": "Face-on. The patient's right is on the left of the screen.",
+  "vor.frameNote": "Top view, nose up. The left of the screen is the patient's right.",
   "vor.yawLeft": "Yaw L",
   "vor.yawRight": "Yaw R",
   "vor.pitchDown": "Pitch down",
@@ -218,5 +218,7 @@
   "vor.sequenceIdleKo": "머리를 오른쪽으로 돌리거나, 순서를 재생하세요.",
   "vor.sequenceLatency": "7–15 ms",
   "vor.sequenceSource": "The station times are a teaching sketch, unverified. The whole VOR latency is the usual 7–15 ms range, not a copied table. Canal planes: Della Santina et al., JARO 2005.",
-  "vor.schematic": "Schematic 3D"
+  "vor.schematic": "Schematic 3D",
+  "vor.planeIn3d": "Pitch, roll, LARP and RALP play in the schematic 3D view.",
+  "vor.planeIn3dKo": "숙임, 돌림, LARP, RALP는 모식 3D에서 움직입니다."
 }

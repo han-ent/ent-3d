@@ -59,6 +59,38 @@ export function stationLabels(turn: TurnWay): LabelBox[] {
   });
 }
 
+export const PHONE_EN_PX = 11;
+export const PHONE_KO_PX = 10;
+
+export type ChipBox = { n: number; x: number; y: number; w: number; h: number };
+
+function textWidth(text: string, px: number): number {
+  let width = 0;
+  for (const char of text) width += char.charCodeAt(0) > 127 ? px : px * 0.62;
+  return width;
+}
+
+/** Phone nameplates are real CSS pixels, wrapped so they stay inside the screen. */
+export function placeNameChips(width: number, labels: Array<Pick<LabelBox, 'n' | 'en' | 'ko'>>, gap = 4): ChipBox[] {
+  const boxes: ChipBox[] = [];
+  let x = 0;
+  let y = 0;
+  let rowH = 0;
+  for (const label of labels) {
+    const w = Math.ceil(Math.max(textWidth(`${label.n} ${label.en}`, PHONE_EN_PX), textWidth(label.ko, PHONE_KO_PX)) + 16);
+    const h = Math.max(44, Math.ceil(PHONE_EN_PX * 1.2 + PHONE_KO_PX * 1.2 + 8));
+    if (x > 0 && x + w > width) {
+      x = 0;
+      y += rowH + gap;
+      rowH = 0;
+    }
+    boxes.push({ n: label.n, x, y, w: Math.min(w, width), h });
+    x += Math.min(w, width) + gap;
+    rowH = Math.max(rowH, h);
+  }
+  return boxes;
+}
+
 export function labelLines(box: LabelBox, lang: { en: boolean; ko: boolean }): { main: string; sub: string } {
   const numbered = `${box.n} ${box.en}`;
   const korean = `${box.n} ${box.ko}`;

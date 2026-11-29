@@ -10,6 +10,8 @@ export type BoardPaint = {
   cupulaDeg: number;
   flow: number;
   rate: number;
+  /** How many firing dots to draw. Zero when that nerve is dead. */
+  spikes: number;
   insetSide: 'right' | 'left';
   captionMain: string;
   captionSub: string;
@@ -42,6 +44,8 @@ export function mountBoard(host: HTMLElement): void {
         </marker>
       </defs>
     </svg>
+    <p class="vor-orient" data-i18n="vor.frameNote"></p>
+    <div class="vor-roster" data-roster></div>
     <div class="vor-seq">
       <p class="vor-seq-caption"><span class="vor-seq-main" data-seq-main></span><span class="vor-seq-sub" data-seq-sub></span></p>
       <div class="vor-seq-track" aria-hidden="true"><div class="vor-seq-fill" data-seq-fill></div></div>
@@ -99,8 +103,8 @@ function nerves(): string {
     <path data-link="left" class="vor-fiber" d="M532 458 C440 360 340 240 332 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
     <path data-link="left" class="vor-fiber" d="M600 352 C640 330 652 318 652 308" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
     <path data-link="left" class="vor-fiber" d="M652 300 C700 250 730 210 732 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
-    <g data-spikes="right">${[0, 1, 2, 3].map((i) => `<circle class="vor-pulse" cx="${280 + i * 28}" cy="${500 - i * 6}" r="4" data-pulse="${i}"></circle>`).join('')}</g>
-    <g data-spikes="left">${[0, 1, 2, 3].map((i) => `<circle class="vor-pulse" cx="${920 - i * 28}" cy="${500 - i * 6}" r="4" data-pulse="${i}"></circle>`).join('')}</g>`;
+    <g data-spikes="right">${spikeDots('right')}</g>
+    <g data-spikes="left">${spikeDots('left')}</g>`;
 }
 
 function eye(side: 'r' | 'l', cx: number, cy: number): string {
@@ -144,6 +148,15 @@ function nuclei(): string {
     <ellipse data-spot="l-eye" class="vor-nucleus" cx="800" cy="176" rx="8" ry="8" opacity="0"></ellipse>`;
 }
 
+function spikeDots(side: 'right' | 'left'): string {
+  return Array.from({ length: 12 }, (_, i) => {
+    const t = i / 11;
+    const x = side === 'right' ? 250 + t * 230 : 950 - t * 230;
+    const y = 488 + Math.sin(t * Math.PI) * 28;
+    return `<circle class="vor-pulse" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" data-pulse="${i}"></circle>`;
+  }).join('');
+}
+
 function inset(): string {
   return `
     <g data-inset transform="translate(24 660)">
@@ -180,9 +193,10 @@ export function paintBoard(host: HTMLElement, paint: BoardPaint): void {
     link.classList.toggle('is-quiet', link.dataset.link !== paint.turn);
     link.classList.toggle('is-broken', paint.broken.size > 0 && link.dataset.link === paint.turn);
   });
+  const deadCanal = paint.turn === 'right' ? 'rhc' : 'lhc';
   host.querySelectorAll<SVGGElement>('[data-spikes]').forEach((group) => {
-    const on = group.dataset.spikes === paint.turn;
-    const count = on ? Math.round(paint.rate * 4) : 0;
+    const on = group.dataset.spikes === paint.turn && !paint.broken.has(deadCanal);
+    const count = on ? paint.spikes : 0;
     group.querySelectorAll<SVGElement>('[data-pulse]').forEach((dot) => {
       dot.classList.toggle('is-on', Number(dot.dataset.pulse) < count);
     });
@@ -219,6 +233,7 @@ export function paintBoard(host: HTMLElement, paint: BoardPaint): void {
     sub.toggleAttribute('hidden', !(paint.lang.en && paint.lang.ko));
   }
   paintNames(host, paint);
+  paintRoster(host, paint);
   const main = host.querySelector('[data-seq-main]');
   const capSub = host.querySelector('[data-seq-sub]');
   if (main) main.textContent = paint.captionMain;
@@ -236,6 +251,35 @@ export function paintBoard(host: HTMLElement, paint: BoardPaint): void {
     const n = Number(button.dataset.step);
     button.classList.toggle('is-on', paint.current > 0 ? n === paint.current : n <= paint.revealed);
     button.setAttribute('aria-current', n === paint.current ? 'step' : 'false');
+  });
+}
+
+function paintRoster(host: HTMLElement, paint: BoardPaint): void {
+  const roster = host.querySelector('[data-roster]');
+  if (!roster) return;
+  const boxes = stationLabels(paint.turn);
+  if (roster.childElementCount !== boxes.length) {
+    roster.innerHTML = boxes
+      .map((box) => {
+        const id = paint.steps.find((step) => step.n === box.n)?.nodes.find((node) => node.tone === 'warm')?.id ?? '';
+        return `<button type="button" class="vor-chip" data-station="${id}" data-chip="${box.n}"><span class="vor-chip-en"></span><span class="vor-chip-ko"></span></button>`;
+      })
+      .join('');
+  }
+  roster.querySelectorAll<HTMLButtonElement>('[data-chip]').forEach((button) => {
+    const box = boxes.find((item) => item.n === Number(button.dataset.chip));
+    if (!box) return;
+    const id = paint.steps.find((step) => step.n === box.n)?.nodes.find((node) => node.tone === 'warm')?.id;
+    if (id) button.dataset.station = id;
+    const lines = labelLines(box, paint.lang);
+    const en = button.querySelector('.vor-chip-en');
+    const ko = button.querySelector('.vor-chip-ko');
+    if (en) en.textContent = lines.main;
+    if (ko) {
+      ko.textContent = lines.sub;
+      ko.toggleAttribute('hidden', lines.sub.length === 0);
+    }
+    button.classList.toggle('is-now', paint.current === box.n);
   });
 }
 
