@@ -14,6 +14,7 @@ import { hitStation } from './hit';
 import { vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
 import tableText from './content/dizziness-tests.csv?raw';
 import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase, torsionalSlowUpperPole, verticalFastPhase } from './convention';
+import { ewaldFrame } from './ewald-frame';
 import { sideGains } from './impulse';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
@@ -54,11 +55,11 @@ workspace.innerHTML = `
         </button>
         <button type="button" id="vor-ewald-open" aria-pressed="false">
           <span class="vor-long" data-i18n="vor.ewaldOpen"></span>
-          <span class="vor-short" data-i18n="vor.ewaldShort"></span>
+          <span class="vor-short">Ewald</span>
         </button>
         <button type="button" id="vor-more" class="vor-more" aria-expanded="false">
           <span class="vor-long" data-i18n="vor.more"></span>
-          <span class="vor-short" data-i18n="vor.moreShort"></span>
+          <span class="vor-short vor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1L14.5 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9.2 4.2a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.6L4.6 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.4a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.3 1.8a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.3-1.8a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg></span>
         </button>
       </div>
       <div class="vor-scroll" id="vor-tools">
@@ -104,9 +105,7 @@ const board = workspace.querySelector<HTMLElement>('#vor-board')!;
 mountBoard(board);
 const stage = workspace.querySelector('.vor-stage');
 const ewaldPanel = board.querySelector('#vor-ewald');
-const nameCard = board.querySelector('#vor-pop');
 if (stage && ewaldPanel) stage.append(ewaldPanel);
-if (stage && nameCard) stage.append(nameCard);
 
 const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
   { id: 'yaw-left', key: 'vor.yawLeft', axis: [0, 0, 1] },
@@ -510,45 +509,33 @@ function placeEwald(): void {
   if (!panel) return;
   const bar = toolbar.getBoundingClientRect();
   const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
-  const pop = document.querySelector<HTMLElement>('#vor-pop');
-  const popBox = pop && !pop.hidden ? pop.getBoundingClientRect() : null;
-  const top = Math.max(8, bar.bottom + 8, popBox && popBox.height > 8 ? popBox.bottom + 6 : 0);
-  const landscape = window.innerWidth > window.innerHeight && window.innerHeight <= 500;
-  const wide = window.innerWidth >= 1100;
-  panel.style.top = `${top}px`;
-  panel.style.bottom = 'auto';
-  if (landscape && svg && svg.right < window.innerWidth - 80) {
-    panel.style.left = `${Math.round(svg.right + 6)}px`;
-    panel.style.right = '8px';
-    panel.style.width = 'auto';
-  } else if (wide) {
-    panel.style.left = '16px';
-    panel.style.right = 'auto';
-    panel.style.width = '340px';
-  } else {
-    panel.style.left = '8px';
-    panel.style.right = '8px';
-    panel.style.width = 'auto';
-  }
   const sheetBox = sheet.getBoundingClientRect();
-  const sheetOpen = sheetBox.height > 8 && getComputedStyle(sheet).display !== 'none' && !document.body.classList.contains('is-ewald');
-  const bottomLimit = sheetOpen ? sheetBox.top : window.innerHeight;
-  panel.style.maxHeight = `${Math.max(160, bottomLimit - top - 8)}px`;
+  const frame = ewaldFrame({
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    toolbarBottom: bar.bottom,
+    diagramRight: svg?.right ?? window.innerWidth,
+    sheet: { left: sheetBox.left, top: sheetBox.top, width: sheetBox.width, height: sheetBox.height },
+  });
+  panel.style.left = `${frame.left}px`;
+  panel.style.top = `${frame.top}px`;
+  panel.style.right = 'auto';
+  panel.style.bottom = 'auto';
+  panel.style.width = `${frame.width}px`;
+  panel.style.maxHeight = `${frame.maxHeight}px`;
+  panel.style.height = frame.height > 0 ? `${frame.height}px` : 'auto';
 }
 
 function placePop(): void {
   const pop = document.querySelector<HTMLElement>('#vor-pop');
-  const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
-  if (!pop || !svg) return;
-  const bar = toolbar.getBoundingClientRect();
-  const landscape = window.innerWidth > window.innerHeight && svg.right < window.innerWidth - 80;
-  if (!landscape) return;
-  pop.style.left = `${Math.round(svg.right + 6)}px`;
-  pop.style.right = '8px';
-  pop.style.top = `${Math.round(bar.bottom + 4)}px`;
-  pop.style.width = 'auto';
-  pop.style.maxWidth = 'none';
-  pop.style.maxHeight = '72px';
+  if (!pop) return;
+  pop.style.left = '';
+  pop.style.right = '';
+  pop.style.top = '';
+  pop.style.bottom = '';
+  pop.style.width = '';
+  pop.style.maxWidth = '';
+  pop.style.maxHeight = '';
 }
 document.querySelector<HTMLInputElement>('#vor-cutoff')?.addEventListener('input', (event) => {
   const value = Number((event.target as HTMLInputElement).value);
@@ -993,6 +980,11 @@ function lesionScale(): Record<string, number> | undefined {
   return canalScale();
 }
 
+function markGrade(id: string, live: boolean): void {
+  const badge = document.getElementById(id)?.parentElement?.querySelector('.vor-grade-c');
+  badge?.classList.toggle('is-live', live);
+}
+
 function paintEwald(): void {
   if (!state || !bundle) return;
   const rightFire = state.firing.rhc ?? 0;
@@ -1032,6 +1024,9 @@ function paintEwald(): void {
   if (low) low.textContent = `${t('vor.gainRight')} ${gainPair.right.toFixed(2)} · ${t('vor.gainLeft')} ${gainPair.left.toFixed(2)}${judge.rightLow || judge.leftLow ? ` · ${t('vor.abnormal')}` : ''}`;
   if (gap) gap.textContent = `${t('vor.gap')} ${Math.abs(gainPair.right - gainPair.left).toFixed(2)}${judge.asymmetric ? ` · ${t('vor.abnormal')}` : ''}`;
   if (bvp) bvp.textContent = `${t('vor.bvp')}${judge.bvp ? ` · ${t('vor.abnormal')}` : ''}`;
+  markGrade('vor-rule-low', judge.rightLow || judge.leftLow);
+  markGrade('vor-rule-gap', judge.asymmetric);
+  markGrade('vor-rule-bvp', judge.bvp);
   const parts: string[] = [];
   if (slowH !== 'none') parts.push(`${t('vor.nystagmus')} ${nystagmusSide(slowH) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
   if (vert !== 'none') parts.push(`${t('vor.fastVertical')} ${vert === 'up' ? t('vor.fastUp') : t('vor.fastDown')}`);

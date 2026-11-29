@@ -247,7 +247,7 @@
   "vor.fastDown": "down",
   "vor.sequenceShort": "Play",
   "vor.sequencePauseShort": "Stop",
-  "vor.ewaldShort": "E",
-  "vor.moreShort": "…",
+  "vor.ewaldShort": "Ewald",
+  "vor.moreShort": "⚙",
   "vor.hypoBoth": "Both"
 }

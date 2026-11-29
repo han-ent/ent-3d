@@ -1,139 +1,190 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
+import { resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createServer, type ViteDevServer } from 'vite';
 
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path));
-const puppeteerPath = ['/tmp/node_modules/puppeteer-core', 'puppeteer-core'].find((name) => {
+type Page = {
+  setViewport: (box: { width: number; height: number }) => Promise<void>;
+  goto: (url: string, options: { waitUntil: string }) => Promise<void>;
+  waitForFunction: (fn: () => boolean) => Promise<void>;
+  click: (selector: string) => Promise<void>;
+  mouse: { click: (x: number, y: number) => Promise<void> };
+  evaluate: (fn: (...args: any[]) => any, ...args: any[]) => Promise<any>;
+  close: () => Promise<void>;
+};
+
+type Browser = { newPage: () => Promise<Page>; close: () => Promise<void> };
+
+async function origin(): Promise<{ url: string; close: () => Promise<void> }> {
   try {
-    createRequire(import.meta.url).resolve(name);
-    return true;
+    if ((await fetch('http://127.0.0.1:5173/ent-3d/vor/')).ok) return { url: 'http://127.0.0.1:5173', close: async () => {} };
   } catch {
-    return false;
+    /* start a server below */
   }
-});
+  const server: ViteDevServer = await createServer({
+    configFile: resolve(import.meta.dirname, '../vite.config.ts'),
+    server: { host: '127.0.0.1', port: 4179, strictPort: true },
+  });
+  await server.listen();
+  return { url: 'http://127.0.0.1:4179', close: () => server.close() };
+}
 
-describe.skipIf(!chrome || !puppeteerPath)('Ewald controls sit above the sheet', () => {
+async function launch(): Promise<Browser | null> {
+  try {
+    const playwright = createRequire(import.meta.url)('playwright') as {
+      chromium: { launch: (options: object) => Promise<Browser> };
+    };
+    return await playwright.chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  } catch {
+    /* Playwright is installed in CI. Locally, fall back to the system Chrome. */
+  }
+  const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path));
+  if (!chrome) return null;
+  try {
+    const puppeteer = createRequire(import.meta.url)('/tmp/node_modules/puppeteer-core') as {
+      launch: (options: object) => Promise<Browser>;
+    };
+    return await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
+  } catch {
+    return null;
+  }
+}
+
+describe('Ewald controls stay hittable', () => {
+  let browser: Browser | null = null;
+  let base = '';
+  let closeServer: () => Promise<void> = async () => {};
+
+  afterAll(async () => {
+    await browser?.close();
+    await closeServer();
+  });
+
+  async function pageAt(width: number, height: number): Promise<Page> {
+    if (!browser) {
+      browser = await launch();
+      if (!browser) {
+        if (process.env.CI) throw new Error('Chromium is required in CI. Install Playwright chromium before npm test.');
+        return null as unknown as Page;
+      }
+      const served = await origin();
+      base = served.url;
+      closeServer = served.close;
+    }
+    const page = await browser.newPage();
+    await page.setViewport({ width, height });
+    await page.goto(`${base}/ent-3d/vor/?shot=1`, { waitUntil: 'networkidle0' });
+    await page.waitForFunction(() => document.querySelector('#vor-status')?.hasAttribute('hidden') ?? false);
+    return page;
+  }
+
   it('hit-tests every control to itself at 375x667 and 390x844', async () => {
-    let server = false;
-    try {
-      server = (await fetch('http://127.0.0.1:5173/ent-3d/vor/')).ok;
-    } catch {
-      server = false;
-    }
-    if (!server) return;
-    const puppeteer = createRequire(import.meta.url)(puppeteerPath!) as {
-      launch: (options: object) => Promise<{
-        newPage: () => Promise<{
-          setViewport: (box: object) => Promise<void>;
-          goto: (url: string, options: object) => Promise<void>;
-          waitForFunction: (fn: () => boolean) => Promise<void>;
-          click: (selector: string) => Promise<void>;
-          evaluate: (fn: () => string[]) => Promise<string[]>;
-          close: () => Promise<void>;
-        }>;
-        close: () => Promise<void>;
-      }>;
-    };
-    const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
-    try {
-      for (const [width, height] of [
-        [375, 667],
-        [390, 844],
-      ] as const) {
-        const page = await browser.newPage();
-        await page.setViewport({ width, height });
-        await page.goto('http://127.0.0.1:5173/ent-3d/vor/?shot=1', { waitUntil: 'networkidle0' });
-        await page.waitForFunction(() => document.querySelector('#vor-status')?.hasAttribute('hidden') ?? false);
-        await page.click('#vor-ewald-open');
-        const missed = await page.evaluate(() => {
-          const ids = ['vor-accel', 'vor-cutoff', 'vor-bar-r', 'vor-bar-l', 'vor-rule-low', 'vor-rule-gap', 'vor-rule-bvp'];
-          const panel = document.querySelector('.vor-ewald');
-          if (!(panel instanceof HTMLElement)) return ids;
-          panel.scrollTop = panel.scrollHeight;
-          return ids.filter((id) => {
-            const el = document.getElementById(id);
-            if (!el) return true;
-            el.scrollIntoView({ block: 'center', inline: 'nearest' });
-            const rect = el.getBoundingClientRect();
-            const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-            return hit !== el && !el.contains(hit);
-          });
+    for (const [width, height] of [
+      [375, 667],
+      [390, 844],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      await page.click('#vor-ewald-open');
+      const missed = await page.evaluate(() => {
+        const ids = ['vor-accel', 'vor-cutoff', 'vor-bar-r', 'vor-bar-l', 'vor-rule-low', 'vor-rule-gap', 'vor-rule-bvp'];
+        const panel = document.querySelector('.vor-ewald');
+        if (!(panel instanceof HTMLElement)) return ids;
+        panel.scrollTop = panel.scrollHeight;
+        return ids.filter((id) => {
+          const el = document.getElementById(id);
+          if (!el) return true;
+          el.scrollIntoView({ block: 'center', inline: 'nearest' });
+          const rect = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return hit !== el && !el.contains(hit);
         });
-        expect(missed, `${width}x${height}`).toEqual([]);
-        if (width === 390) {
-          await page.click('#vor-ewald [data-hypo="both"]');
-          await page.waitForFunction(() => {
-            const nums = document.querySelector('#vor-rule-low')?.textContent?.match(/\d+\.\d+/g) ?? [];
-            return nums.length === 2 && nums.every((value) => Number(value) < 0.6);
-          });
-        }
-        const overflow = await page.evaluate(() => {
-          return [...document.querySelectorAll('#vor-sequence, #vor-ewald-open, #vor-more')].filter((el) => {
-            const box = el.getBoundingClientRect();
-            return box.right > window.innerWidth + 0.5 || box.left < -0.5;
-          }).map((el) => el.id);
+      });
+      expect(missed, `${width}x${height}`).toEqual([]);
+      const overflow = await page.evaluate(() => {
+        return [...document.querySelectorAll('#vor-sequence, #vor-ewald-open, #vor-more')].filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.right > window.innerWidth + 0.5 || box.left < -0.5;
+        }).map((el) => el.id);
+      });
+      expect(overflow, `${width}x${height} toolbar`).toEqual([]);
+      if (width === 390) {
+        await page.click('#vor-ewald [data-hypo="both"]');
+        await page.waitForFunction(() => {
+          const nums = document.querySelector('#vor-rule-low')?.textContent?.match(/\d+\.\d+/g) ?? [];
+          const low = document.querySelector('#vor-rule-low')?.parentElement?.querySelector('.vor-grade-c')?.classList.contains('is-live');
+          const bvp = document.querySelector('#vor-rule-bvp')?.parentElement?.querySelector('.vor-grade-c')?.classList.contains('is-live');
+          return nums.length === 2 && nums.every((value) => Number(value) < 0.6) && low === true && bvp === true;
         });
-        expect(overflow, `${width}x${height} toolbar`).toEqual([]);
-        await page.close();
       }
-    } finally {
-      await browser.close();
+      await page.close();
     }
-  });
+  }, 60_000);
 
-  it('keeps the landscape name card off every station', async () => {
-    let server = false;
-    try {
-      server = (await fetch('http://127.0.0.1:5173/ent-3d/vor/')).ok;
-    } catch {
-      server = false;
+  it('keeps the landscape name card off every station and the caption', async () => {
+    for (const [width, height, spot] of [
+      [667, 375, 'rhc'],
+      [844, 390, 'mlf-rh'],
+      [915, 412, 'rhc'],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      const point = await page.evaluate((id: string) => {
+        const spotEl = document.querySelector(`[data-spot="${id}"]`);
+        const rect = spotEl?.getBoundingClientRect();
+        return { x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 };
+      }, spot);
+      await page.mouse.click(point.x, point.y);
+      const result = await page.evaluate(() => {
+        const pop = document.querySelector('#vor-pop');
+        if (!(pop instanceof HTMLElement) || pop.hidden) return { covered: ['pop-closed'], clipped: true, caption: true };
+        const popBox = pop.getBoundingClientRect();
+        const covered = [...document.querySelectorAll('[data-spot]')].filter((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.width < 1) return false;
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return hit !== el && !el.contains(hit);
+        }).map((el) => el.getAttribute('data-spot') ?? '');
+        const text = pop.querySelector('.vor-pop-en')?.getBoundingClientRect();
+        const clipped = !text || text.bottom > popBox.bottom + 1 || text.right > popBox.right + 1 || text.top < popBox.top - 1;
+        const caption = document.querySelector('.vor-seq-main')?.getBoundingClientRect();
+        const captionCovered = !!caption && caption.width > 1 && caption.left < popBox.right && caption.right > popBox.left && caption.top < popBox.bottom && caption.bottom > popBox.top;
+        return { covered, clipped, caption: captionCovered };
+      });
+      expect(result.covered, `${width}x${height}`).toEqual([]);
+      expect(result.clipped, `${width}x${height} text`).toBe(false);
+      expect(result.caption, `${width}x${height} caption`).toBe(false);
+      await page.close();
     }
-    if (!server) return;
-    const puppeteer = createRequire(import.meta.url)(puppeteerPath!) as {
-      launch: (options: object) => Promise<{
-        newPage: () => Promise<{
-          setViewport: (box: object) => Promise<void>;
-          goto: (url: string, options: object) => Promise<void>;
-          waitForFunction: (fn: () => boolean) => Promise<void>;
-          mouse: { click: (x: number, y: number) => Promise<void> };
-          evaluate: (fn: () => string[] | { x: number; y: number }) => Promise<string[] | { x: number; y: number }>;
-          close: () => Promise<void>;
-        }>;
-        close: () => Promise<void>;
-      }>;
-    };
-    const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
-    try {
-      for (const [width, height] of [
-        [667, 375],
-        [844, 390],
-        [915, 412],
-      ] as const) {
-        const page = await browser.newPage();
-        await page.setViewport({ width, height });
-        await page.goto('http://127.0.0.1:5173/ent-3d/vor/?shot=1', { waitUntil: 'networkidle0' });
-        await page.waitForFunction(() => document.querySelector('#vor-status')?.hasAttribute('hidden') ?? false);
-        const point = (await page.evaluate(() => {
-          const spot = document.querySelector('[data-spot="rhc"]');
-          const rect = spot?.getBoundingClientRect();
-          return { x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 };
-        })) as { x: number; y: number };
-        await page.mouse.click(point.x, point.y);
-        const covered = (await page.evaluate(() => {
-          const pop = document.querySelector('#vor-pop');
-          if (!pop || pop.hasAttribute('hidden')) return ['pop-closed'];
-          return [...document.querySelectorAll('[data-spot]')].filter((el) => {
-            const rect = el.getBoundingClientRect();
-            if (rect.width < 1) return false;
-            const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-            return hit !== el && !el.contains(hit);
-          }).map((el) => el.getAttribute('data-spot') ?? '');
-        })) as string[];
-        expect(covered, `${width}x${height}`).toEqual([]);
-        await page.close();
-      }
-    } finally {
-      await browser.close();
+  }, 60_000);
+
+  it('keeps every desktop station tappable while Ewald is open', async () => {
+    for (const [width, height] of [
+      [1280, 800],
+      [960, 800],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      await page.click('#vor-ewald-open');
+      const missed = await page.evaluate(() => {
+        const panel = document.querySelector('.vor-ewald');
+        const svg = document.querySelector('.vor-board-svg');
+        if (!(panel instanceof HTMLElement) || !svg) return ['missing'];
+        const panelBox = panel.getBoundingClientRect();
+        const diagram = svg.getBoundingClientRect();
+        const overDiagram = panelBox.left < diagram.right - 1 && panelBox.right > diagram.left + 1 && panelBox.top < diagram.bottom - 1 && panelBox.bottom > diagram.top + 1;
+        const covered = [...document.querySelectorAll('[data-spot]')].filter((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.width < 1) return false;
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return hit !== el && !el.contains(hit);
+        }).map((el) => el.getAttribute('data-spot') ?? '');
+        const sheetHidden = getComputedStyle(document.querySelector('.vor-sheet')!).visibility === 'hidden';
+        return overDiagram || sheetHidden ? ['panel-over-diagram-or-sheet-hidden', ...covered] : covered;
+      });
+      expect(missed, `${width}x${height}`).toEqual([]);
+      await page.close();
     }
-  });
+  }, 60_000);
 });

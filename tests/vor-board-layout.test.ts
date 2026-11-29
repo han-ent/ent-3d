@@ -140,7 +140,11 @@ describe('view caption and advanced buttons', () => {
     expect(css).toContain('.vor-ewald-bar { height: 14px;');
     expect(css).not.toContain('.vor-bar { height: 14px;');
     expect(css).toContain('right: calc(23vw + 64px)');
-    expect(css).toContain('body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }');
+    expect(css).toContain('@media (max-width: 959px) {\n  body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }\n}');
+    expect(css).not.toMatch(/^body\.is-ewald \.vor-sheet/m);
+    expect(css).toContain('max-height: none;');
+    expect(css).toContain('.vor-vhit-rules .vor-grade-c.is-live');
+    expect(main).toContain("markGrade('vor-rule-bvp'");
     expect(css).toContain('z-index: 30');
     const board = readFileSync(resolve(import.meta.dirname, '../src/vor/board.ts'), 'utf8');
     expect(board.match(/vor-vhit-rules[\s\S]*vor-grade-c/g)?.length).toBeGreaterThan(0);
