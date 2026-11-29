@@ -36,3 +36,23 @@ export function horizontalSlowPhase(eyeZDegPerSec: number): PatientSide | 'none'
 export function torsionalFastPhase(upperPoleSlow: PatientSide): PatientSide {
   return upperPoleSlow === 'left' ? 'right' : 'left';
 }
+
+/**
+ * Vertical slow phase in the model: a negative Reid-Y eye velocity elevates the eyes
+ * (nose-down pitch, the existing pitch test). The fast phase is the opposite.
+ */
+export function verticalFastPhase(slowYDegPerSec: number): 'up' | 'down' | 'none' {
+  if (slowYDegPerSec < -0.5) return 'down';
+  if (slowYDegPerSec > 0.5) return 'up';
+  return 'none';
+}
+
+/**
+ * Upper pole during the slow phase. In this model a negative Reid-X eye velocity
+ * is the direction produced by the right superior oblique (upper pole toward the patient's left).
+ */
+export function torsionalSlowUpperPole(slowXDegPerSec: number): PatientSide | 'none' {
+  if (slowXDegPerSec < -0.5) return 'left';
+  if (slowXDegPerSec > 0.5) return 'right';
+  return 'none';
+}

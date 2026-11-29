@@ -458,7 +458,7 @@
   border: 1px solid var(--line);
 }
 .vor-extra { display: flex; flex-wrap: wrap; gap: 4px; }
-.vor-bar { flex-wrap: nowrap; }
+.vor-bar { flex-wrap: nowrap; min-height: 44px; }
 #vor-maneuvers { flex: none; overflow: visible; }
 .vor-speed { flex: 1 1 auto; min-width: 140px; min-height: 44px; }
 .vor-speed input { width: auto; flex: 1 1 auto; min-width: 0; height: 44px; }
@@ -471,18 +471,21 @@
 .vor-chip.is-on .vor-chip-ko { color: var(--paper); }
 .vor-toolbar button { white-space: nowrap; }
 .vor-ewald {
-  position: absolute;
-  z-index: 6;
-  right: 0;
-  bottom: 0;
-  width: min(320px, 100%);
-  max-height: 46%;
+  display: none;
+  position: fixed;
+  z-index: 30;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  max-height: min(70vh, 420px);
   overflow: auto;
   background: var(--paper);
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
+  border: 1px solid var(--line);
   padding: 8px 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
+body.is-ewald .vor-ewald { display: block; }
 .vor-ewald h3 { margin: 0 0 4px; font-size: 16px; }
 .vor-legend { margin: 0 0 6px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .vor-legend span { display: block; }
@@ -494,8 +497,8 @@
 }
 .vor-accel input, .vor-cutoff input { flex: 1; min-height: 44px; min-width: 0; }
 .vor-bars { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin: 4px 0; }
-.vor-bar { height: 14px; background: var(--line); }
-.vor-bar div { height: 100%; background: #c4562a; width: 0; }
+.vor-ewald-bar { height: 14px; background: var(--line); }
+.vor-ewald-bar div { height: 100%; background: #c4562a; width: 0; }
 #vor-bar-l { background: #3d6f8c; }
 .vor-grade-c {
   display: inline-block;
@@ -515,36 +518,8 @@
 .vor-pop-en { margin: 0; font-size: 15px; font-weight: 700; }
 .vor-pop-ko { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 #vor-pop-close { min-height: 44px; min-width: 44px; }
-@media (max-width: 1100px) and (min-height: 501px) {
-  .vor-ewald {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: 168px;
-    max-height: 168px;
-    border-left: 0;
-  }
-}
-@media (max-width: 520px) and (min-height: 721px) {
-  .vor-ewald { height: 188px; max-height: 188px; }
-}
-@media (max-width: 520px) and (max-height: 720px) {
-  .vor-ewald { height: 156px; max-height: 156px; }
-}
 @media (min-width: 1101px) {
-  .vor-ewald {
-    position: fixed;
-    top: 48px;
-    right: 0;
-    bottom: auto;
-    left: auto;
-    width: 320px;
-    height: auto;
-    max-height: 46vh;
-  }
-  .vor-sheet { padding-top: 280px; }
+  body.is-ewald .vor-ewald { left: auto; right: 12px; top: 64px; bottom: auto; width: 360px; max-height: 70vh; }
 }
 
 body.is-schematic .vor-board { display: none; }
@@ -580,8 +555,8 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
 }
 
 @media (max-width: 520px) {
-  .vor-sheet { height: 188px; }
-  .vor-spark { bottom: 196px; }
+  .vor-sheet { height: 128px; }
+  .vor-spark { bottom: 156px; }
 }
 
 @media (max-height: 500px) and (max-width: 959px) {
@@ -602,7 +577,7 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
     grid-row: 1 / -1;
     width: 100%;
     height: 100%;
-    min-height: 55vh;
+    min-height: 62vh;
   }
   .vor-orient {
     grid-column: 2;
@@ -633,21 +608,22 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
   .vor-seq {
     grid-column: 2;
     grid-row: 2;
-    max-height: 4.6em;
-    overflow: hidden;
+    position: relative;
+    z-index: 2;
+    max-height: none;
+    overflow: visible;
+    background: var(--paper);
   }
-  .vor-ewald {
-    position: static;
-    grid-column: 2;
-    grid-row: 4;
-    width: auto;
-    height: auto;
-    max-height: 6.2em;
+  body.is-ewald .vor-ewald {
+    position: fixed;
+    left: 8px;
     right: auto;
-    bottom: auto;
-    left: auto;
     top: auto;
-    overflow: hidden;
+    bottom: 8px;
+    width: min(46vw, 340px);
+    height: auto;
+    max-height: 70vh;
+    overflow: auto;
   }
   .vor-pop:not([hidden]) {
     display: block;
@@ -663,7 +639,7 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
 }
 
 @media (max-width: 520px) and (max-height: 720px) {
-  .vor-sheet { height: 156px; }
+  .vor-sheet { height: 96px; }
   .vor-spark { bottom: 164px; }
   .vor-phone-hint {
     margin: 0;

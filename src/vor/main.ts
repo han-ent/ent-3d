@@ -11,9 +11,10 @@ import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
 import { hitStation } from './hit';
-import { vhitCall, vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
+import { vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
 import tableText from './content/dizziness-tests.csv?raw';
-import { horizontalSlowPhase, nystagmusSide } from './convention';
+import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase, torsionalSlowUpperPole, verticalFastPhase } from './convention';
+import { sideGains } from './impulse';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
@@ -48,6 +49,7 @@ workspace.innerHTML = `
         <div class="vor-scroll" id="vor-maneuvers"></div>
         <label class="vor-slider vor-speed"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
         <button type="button" id="vor-sequence" data-i18n="vor.sequencePlay" aria-pressed="false"></button>
+        <button type="button" id="vor-ewald-open" data-i18n="vor.ewaldOpen" aria-pressed="false"></button>
         <button type="button" id="vor-more" class="vor-more" data-i18n="vor.more" aria-expanded="false"></button>
       </div>
       <div class="vor-scroll" id="vor-tools">
@@ -187,11 +189,22 @@ function canalScale(): Record<string, number> {
 }
 
 let headAccel = 0;
+let headVelocity = 0;
+
+function integrateAccel(dt: number): void {
+  if (maneuver || headDrag) {
+    headVelocity = 0;
+    return;
+  }
+  headVelocity += headAccel * dt;
+  if (Math.abs(headAccel) < 1) headVelocity *= Math.exp(-dt / 0.35);
+  headVelocity = Math.max(-500, Math.min(500, headVelocity));
+}
 
 function omegaNow(): Vec3 {
   const drag = headDrag;
   if (drag) return drag;
-  if (Math.abs(headAccel) > 1 && !maneuver) return [0, 0, -headAccel];
+  if (Math.abs(headVelocity) > 1 && !maneuver) return [0, 0, -headVelocity];
   if (maneuver) {
     const axis = axisFor(maneuver);
     const speedDeg = velocity();
@@ -446,6 +459,11 @@ document.querySelector<HTMLInputElement>('#vor-accel')?.addEventListener('input'
   headAccel = Number((event.target as HTMLInputElement).value) || 0;
   maneuver = null;
 });
+document.querySelector('#vor-ewald-open')?.addEventListener('click', () => {
+  document.body.classList.toggle('is-ewald');
+  const open = document.body.classList.contains('is-ewald');
+  document.querySelector('#vor-ewald-open')?.setAttribute('aria-pressed', open ? 'true' : 'false');
+});
 document.querySelector<HTMLInputElement>('#vor-cutoff')?.addEventListener('input', (event) => {
   const value = Number((event.target as HTMLInputElement).value);
   if (bundle && Number.isFinite(value)) bundle.params.inhibitorySaturationDegPerSec.value = value;
@@ -665,6 +683,7 @@ function frame(now: number): void {
   if (layoutT < layoutTarget) layoutT = Math.min(layoutTarget, layoutT + real / 0.75);
   if (layoutT > layoutTarget) layoutT = Math.max(layoutTarget, layoutT - real / 0.75);
   if (bundle && state && view) {
+    integrateAccel(real);
     const omega = omegaNow();
     if (!paused) {
       acc += real * speed;
@@ -878,35 +897,67 @@ function paintPopover(): void {
   if (ko) ko.textContent = node?.nameKo ?? '';
 }
 
+let gainKey = '';
+let gainPair = { right: 1, left: 1 };
+
+function lesionScale(): Record<string, number> | undefined {
+  if (hypo === 'right') return { rhc: 0, rac: 0, rpc: 0 };
+  if (hypo === 'left') return { lhc: 0, lac: 0, lpc: 0 };
+  return undefined;
+}
+
 function paintEwald(): void {
-  if (!state) return;
-  const ceiling = Math.max(baseline * 4, 1);
+  if (!state || !bundle) return;
+  const rightFire = state.firing.rhc ?? 0;
+  const leftFire = state.firing.lhc ?? 0;
+  const peak = Math.max(rightFire, leftFire, 1);
   const rightBar = document.querySelector<HTMLElement>('#vor-bar-r');
   const leftBar = document.querySelector<HTMLElement>('#vor-bar-l');
-  if (rightBar) rightBar.style.width = `${Math.min(100, ((state.firing.rhc ?? 0) / ceiling) * 100)}%`;
-  if (leftBar) leftBar.style.width = `${Math.min(100, ((state.firing.lhc ?? 0) / ceiling) * 100)}%`;
+  if (rightBar) rightBar.style.width = `${(rightFire / peak) * 100}%`;
+  if (leftBar) leftBar.style.width = `${(leftFire / peak) * 100}%`;
+  const fireR = document.querySelector('#vor-fire-r');
+  const fireL = document.querySelector('#vor-fire-l');
+  if (fireR) fireR.textContent = `${rightFire.toFixed(0)} /s`;
+  if (fireL) fireL.textContent = `${leftFire.toFixed(0)} /s`;
+  const accelRead = document.querySelector('#vor-accel-read');
+  if (accelRead) accelRead.textContent = `${headAccel.toFixed(0)} °/s² · ${headVelocity.toFixed(0)} °/s`;
+  const cutoffRead = document.querySelector('#vor-cutoff-read');
+  const cutoff = bundle.params.inhibitorySaturationDegPerSec.value;
+  if (cutoffRead) cutoffRead.textContent = `${cutoff.toFixed(0)} °/s`;
+  const key = `${hypo}:${cutoff.toFixed(0)}`;
+  if (key !== gainKey) {
+    gainPair = sideGains(bundle, lesionScale());
+    gainKey = key;
+  }
+  const judge = {
+    rightLow: gainPair.right < vhitNumbers.gainBelow,
+    leftLow: gainPair.left < vhitNumbers.gainBelow,
+    asymmetric: Math.abs(gainPair.right - gainPair.left) > vhitNumbers.asymmetryAbove,
+    bvp: gainPair.right < vhitNumbers.bvpBelow && gainPair.left < vhitNumbers.bvpBelow,
+  };
+  const eye = state.slowOmega.right;
+  const slowH = horizontalSlowPhase(eye[2]);
+  const vert = verticalFastPhase(eye[1]);
+  const pole = torsionalSlowUpperPole(eye[0]);
+  const parts = [
+    `${t('vor.gainRight')} ${gainPair.right.toFixed(2)}`,
+    `${t('vor.gainLeft')} ${gainPair.left.toFixed(2)}`,
+  ];
+  if (judge.rightLow) parts.push(`${t('vor.patientRight')} ${t('vor.abnormal')}`);
+  if (judge.leftLow) parts.push(`${t('vor.patientLeft')} ${t('vor.abnormal')}`);
+  if (judge.asymmetric) parts.push(t('vor.gap'));
+  if (judge.bvp) parts.push(t('vor.bvp'));
+  if (vhitNumbers.numbersAreGradeC) parts.push(t('vor.institution'));
+  if (slowH !== 'none') parts.push(`${t('vor.nystagmus')} ${nystagmusSide(slowH) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
+  if (vert !== 'none') parts.push(`${t('vor.fastVertical')} ${vert === 'up' ? t('vor.fastUp') : t('vor.fastDown')}`);
+  if (pole !== 'none') parts.push(`${t('vor.fastTorsion')} ${torsionalFastPhase(pole) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
   const omega = omegaNow();
   const head = Math.hypot(omega[0], omega[1], omega[2]);
-  const slot = document.querySelector<HTMLElement>('#vor-vhit');
-  if (!slot) return;
-  const parts: string[] = [];
-  if (head >= 30) {
-    const gain = -dot3(state.slowOmega.right, omega) / (head * head);
-    const call = vhitCall(gain, null, vhitNumbers);
-    parts.push(`${t('vor.vhitGain')} ${gain.toFixed(2)}`);
-    if (call.low) parts.push(t('vor.abnormal'));
-    if (call.bvp) parts.push(t('vor.bvp'));
-  }
-  const slow = horizontalSlowPhase(state.slowOmega.right[2]);
-  if (slow !== 'none') {
-    const fast = nystagmusSide(slow);
-    parts.push(`${t('vor.nystagmus')} ${fast === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
-  }
   const timing = saccadeTiming(state.catchUp.right || state.catchUp.left, head);
   if (timing === 'covert') parts.push(t('vor.covert'));
   if (timing === 'overt') parts.push(t('vor.overt'));
-  if (vhitNumbers.numbersAreGradeC) parts.push(t('vor.institution'));
-  slot.textContent = parts.join(' · ');
+  const slot = document.querySelector('#vor-vhit');
+  if (slot) slot.textContent = parts.join(' · ');
   board.classList.toggle('is-catch', state.catchUp.right || state.catchUp.left);
 }
 

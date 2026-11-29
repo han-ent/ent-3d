@@ -60,11 +60,11 @@ export function mountBoard(host: HTMLElement): void {
     <section id="vor-ewald" class="vor-ewald">
       <h3 data-i18n="vor.ewaldTitle"></h3>
       <p class="vor-legend"><span data-i18n="vor.legendFast"></span> <span data-i18n="vor.legendSide"></span> <span data-i18n="vor.legendTorsion"></span></p>
-      <label class="vor-accel"><span data-i18n="vor.patientLeft"></span><input id="vor-accel" type="range" min="-400" max="400" step="10" value="0"><span data-i18n="vor.patientRight"></span></label>
-      <label class="vor-cutoff"><span data-i18n="vor.cutoff"></span><input id="vor-cutoff" type="range" min="20" max="150" step="5" value="60"><span class="vor-grade-c" data-i18n="vor.institution"></span></label>
-      <div class="vor-bars" aria-hidden="true">
-        <span>R</span><div class="vor-bar"><div id="vor-bar-r"></div></div>
-        <span>L</span><div class="vor-bar"><div id="vor-bar-l"></div></div>
+      <label class="vor-accel"><span data-i18n="vor.patientLeft"></span><input id="vor-accel" type="range" min="-800" max="800" step="20" value="0"><span data-i18n="vor.patientRight"></span><output id="vor-accel-read">0 °/s²</output></label>
+      <label class="vor-cutoff"><span data-i18n="vor.cutoff"></span><input id="vor-cutoff" type="range" min="20" max="150" step="5" value="60"><output id="vor-cutoff-read">60 °/s</output><span class="vor-grade-c" data-i18n="vor.institution"></span></label>
+      <div class="vor-bars">
+        <span>R <output id="vor-fire-r">0</output></span><div class="vor-ewald-bar"><div id="vor-bar-r"></div></div>
+        <span>L <output id="vor-fire-l">0</output></span><div class="vor-ewald-bar"><div id="vor-bar-l"></div></div>
       </div>
       <p id="vor-vhit" class="vor-vhit"></p>
     </section>

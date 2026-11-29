@@ -133,7 +133,10 @@ describe('view caption and advanced buttons', () => {
     expect(main).toContain("toolbar.querySelectorAll<HTMLButtonElement>('[data-maneuver]')");
     const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
     expect(css).toContain('.vor-toolbar button[aria-pressed="true"]');
-    expect(css).toContain('min-height: 55vh');
+    expect(css).toContain('min-height: 62vh');
+    expect(css).toContain('.vor-bar { flex-wrap: nowrap; min-height: 44px; }');
+    expect(css).toContain('.vor-ewald-bar { height: 14px;');
+    expect(css).not.toContain('.vor-bar { height: 14px;');
     expect(css).toContain('right: calc(23vw + 64px)');
   });
 });

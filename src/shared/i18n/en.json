@@ -235,5 +235,14 @@
   "vor.nystagmus": "Fast phase",
   "vor.covert": "Covert saccade",
   "vor.overt": "Overt saccade",
-  "vor.popClose": "Close"
+  "vor.popClose": "Close",
+  "vor.ewaldOpen": "Ewald",
+  "vor.headAccel": "Acceleration",
+  "vor.gainRight": "R gain",
+  "vor.gainLeft": "L gain",
+  "vor.gap": "L−R gap",
+  "vor.fastVertical": "Vertical fast phase",
+  "vor.fastTorsion": "Upper-pole fast phase",
+  "vor.fastUp": "up",
+  "vor.fastDown": "down"
 }

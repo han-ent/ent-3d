@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseDizzinessTable, saccadeTiming, vhitCall, vhitCutoffs } from '../src/vor/content/table';
 import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase } from '../src/vor/convention';
 import { createState, driveOrder, modelNumbers, step } from '../src/vor/engine';
+import { sideGains } from '../src/vor/impulse';
 import type { CanalFile, GraphFile, LayoutFile, ParamsFile, Vec3, VorBundle } from '../src/vor/types';
 
 const root = resolve(import.meta.dirname, '..');
@@ -45,6 +46,29 @@ describe('nystagmus sign convention', () => {
   it('names torsion by the upper pole, and the fast phase is the opposite pole', () => {
     expect(torsionalFastPhase('left')).toBe('right');
     expect(torsionalFastPhase('right')).toBe('left');
+  });
+});
+
+describe('vHIT impulse gains', () => {
+  it('is about 1 on both sides when the labyrinths are intact', () => {
+    const gains = sideGains(bundle);
+    expect(gains.right).toBeGreaterThan(0.85);
+    expect(gains.right).toBeLessThan(1.15);
+    expect(gains.left).toBeGreaterThan(0.85);
+    expect(gains.left).toBeLessThan(1.15);
+  });
+
+  it('marks a right loss as a low right gain and a gap above 0.3', () => {
+    const gains = sideGains(bundle, { rhc: 0, rac: 0, rpc: 0 });
+    expect(gains.right).toBeLessThan(0.7);
+    expect(Math.abs(gains.right - gains.left)).toBeGreaterThan(0.3);
+    expect(gains.left).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it('marks both sides below 0.6 when both labyrinths are out', () => {
+    const gains = sideGains(bundle, { rhc: 0, lhc: 0, rac: 0, lac: 0, rpc: 0, lpc: 0 });
+    expect(gains.right).toBeLessThan(0.6);
+    expect(gains.left).toBeLessThan(0.6);
   });
 });
 
