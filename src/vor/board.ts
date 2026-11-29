@@ -126,26 +126,54 @@ function muscles(): string {
     <path data-node="l-lr" class="vor-muscle" d="M900 176 C860 150 840 148 838 176 C840 204 860 202 900 176 Z"></path>`;
 }
 
+/** Centres of the tappable stations, in the 1200×880 drawing. */
+export const SPOT_CENTERS: Record<string, [number, number]> = {
+  'r-iii-mr': [548, 286],
+  'l-iii-mr': [652, 286],
+  'r-vi': [548, 430],
+  'l-vi': [668, 430],
+  'rvn-h': [512, 548],
+  'lvn-h': [688, 548],
+  rhc: [250, 492],
+  lhc: [950, 492],
+  'rhc-amp': [300, 500],
+  'lhc-amp': [900, 500],
+  'r-mr': [490, 190],
+  'l-mr': [710, 190],
+  'r-lr': [340, 176],
+  'l-lr': [860, 176],
+  'mlf-rh': [592, 360],
+  'mlf-lh': [608, 360],
+  'r-eye': [400, 176],
+  'l-eye': [800, 176],
+};
+
+/** The nine stations of a right turn, in order. */
+export const RIGHT_TURN_SPOTS = ['rhc', 'rhc-amp', 'rvn-h', 'l-vi', 'l-lr', 'mlf-rh', 'r-iii-mr', 'r-mr', 'r-eye'] as const;
+
+const SPOT_RADIUS: Record<string, [number, number]> = {
+  'r-iii-mr': [16, 12],
+  'l-iii-mr': [16, 12],
+  'r-vi': [18, 13],
+  'l-vi': [18, 13],
+  'rvn-h': [22, 14],
+  'lvn-h': [22, 14],
+  rhc: [14, 10],
+  lhc: [14, 10],
+  'rhc-amp': [12, 9],
+  'lhc-amp': [12, 9],
+  'mlf-rh': [8, 16],
+  'mlf-lh': [8, 16],
+};
+
 function nuclei(): string {
-  return `
-    <ellipse data-spot="r-iii-mr" class="vor-nucleus" cx="548" cy="286" rx="16" ry="12"></ellipse>
-    <ellipse data-spot="l-iii-mr" class="vor-nucleus" cx="652" cy="286" rx="16" ry="12"></ellipse>
-    <ellipse data-spot="r-vi" class="vor-nucleus" cx="548" cy="430" rx="18" ry="13"></ellipse>
-    <ellipse data-spot="l-vi" class="vor-nucleus" cx="668" cy="430" rx="18" ry="13"></ellipse>
-    <ellipse data-spot="rvn-h" class="vor-nucleus" cx="512" cy="548" rx="22" ry="14"></ellipse>
-    <ellipse data-spot="lvn-h" class="vor-nucleus" cx="688" cy="548" rx="22" ry="14"></ellipse>
-    <ellipse data-spot="rhc" class="vor-nucleus" cx="250" cy="492" rx="14" ry="10"></ellipse>
-    <ellipse data-spot="lhc" class="vor-nucleus" cx="950" cy="492" rx="14" ry="10"></ellipse>
-    <ellipse data-spot="rhc-amp" class="vor-nucleus" cx="300" cy="500" rx="12" ry="9"></ellipse>
-    <ellipse data-spot="lhc-amp" class="vor-nucleus" cx="900" cy="500" rx="12" ry="9"></ellipse>
-    <ellipse data-spot="r-mr" class="vor-nucleus" cx="490" cy="190" rx="10" ry="8"></ellipse>
-    <ellipse data-spot="l-mr" class="vor-nucleus" cx="710" cy="190" rx="10" ry="8"></ellipse>
-    <ellipse data-spot="r-lr" class="vor-nucleus" cx="340" cy="176" rx="10" ry="8"></ellipse>
-    <ellipse data-spot="l-lr" class="vor-nucleus" cx="860" cy="176" rx="10" ry="8"></ellipse>
-    <ellipse data-spot="mlf-rh" class="vor-nucleus" cx="592" cy="360" rx="8" ry="16"></ellipse>
-    <ellipse data-spot="mlf-lh" class="vor-nucleus" cx="608" cy="360" rx="8" ry="16"></ellipse>
-    <ellipse data-spot="r-eye" class="vor-nucleus" cx="400" cy="176" rx="8" ry="8" opacity="0"></ellipse>
-    <ellipse data-spot="l-eye" class="vor-nucleus" cx="800" cy="176" rx="8" ry="8" opacity="0"></ellipse>`;
+  return Object.entries(SPOT_CENTERS)
+    .map(([id, [cx, cy]]) => {
+      const [rx, ry] = SPOT_RADIUS[id] ?? [10, 8];
+      const hidden = id.endsWith('eye') ? ' opacity="0"' : '';
+      return `<ellipse data-spot="${id}" class="vor-nucleus" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${hidden}></ellipse>`;
+    })
+    .join('');
 }
 
 function spikeDots(side: 'right' | 'left'): string {

@@ -1,10 +1,10 @@
 export type HitTarget = { id: string; cx: number; cy: number; rw: number; rh: number };
 
 /**
- * Nearest station centre (Voronoi). Shape size does not pull the boundary,
- * so a wide nerve cannot steal a tap that is closer to a nucleus.
+ * Pure nearest station (Voronoi on centres). A tap on a centre always
+ * returns that station, even when the next one is only a few pixels away.
  */
-export function hitStation(x: number, y: number, targets: readonly HitTarget[], maxDist = 36): string | null {
+export function hitStation(x: number, y: number, targets: readonly HitTarget[]): string | null {
   let best = '';
   let bestD = Infinity;
   for (const target of targets) {
@@ -14,15 +14,5 @@ export function hitStation(x: number, y: number, targets: readonly HitTarget[], 
       bestD = dist;
     }
   }
-  return best && bestD <= maxDist ? best : null;
-}
-
-/** Drop a station that sits on top of one already kept, so twins do not split a tap. */
-export function separateStations(targets: readonly HitTarget[], minSep = 24): HitTarget[] {
-  const kept: HitTarget[] = [];
-  for (const target of targets) {
-    if (kept.some((item) => Math.hypot(item.cx - target.cx, item.cy - target.cy) < minSep)) continue;
-    kept.push(target);
-  }
-  return kept;
+  return best || null;
 }

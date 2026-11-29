@@ -508,6 +508,48 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
   .vor-spark { bottom: 196px; }
 }
 
+@media (max-height: 500px) and (max-width: 959px) {
+  body.vor-body { height: 100svh; max-height: 100svh; overflow: hidden; }
+  .vor-workspace,
+  .vor-stage { height: 100svh; max-height: 100svh; }
+  .vor-sheet { display: none; }
+  .vor-phone-nav,
+  .vor-toolbar { right: calc(23vw + 64px); }
+  .vor-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(210px, 0.85fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  .vor-board-svg {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: 100%;
+    height: 100%;
+    min-height: 55vh;
+  }
+  .vor-orient {
+    grid-column: 2;
+    grid-row: 1;
+    white-space: normal;
+  }
+  .vor-roster {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2;
+    align-content: start;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .vor-seq {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .vor-seq-steps,
+  .vor-seq-scale { display: none; }
+  [data-labels] { display: none; }
+}
+
 @media (max-width: 520px) and (max-height: 720px) {
   .vor-sheet { height: 156px; }
   .vor-spark { bottom: 164px; }

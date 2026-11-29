@@ -10,7 +10,7 @@ import { createState, driveOrder, modelNumbers, step, type VorState } from './en
 import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
-import { hitStation, separateStations } from './hit';
+import { hitStation } from './hit';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
@@ -508,22 +508,29 @@ board.addEventListener('pointercancel', () => {
 
 function stationUnder(x: number, y: number): string | null {
   const targets: { id: string; cx: number; cy: number; rw: number; rh: number }[] = [];
-  const spots = [...board.querySelectorAll<SVGGraphicsElement>('[data-spot]')];
-  spots.sort((a, b) => Number(b.classList.contains('is-now') || b.classList.contains('is-warm')) - Number(a.classList.contains('is-now') || a.classList.contains('is-warm')));
-  for (const spot of spots) {
+  board.querySelectorAll<SVGGraphicsElement>('[data-spot]').forEach((spot) => {
     const id = spot.dataset.spot ?? '';
-    if (!id) continue;
-    const rect = spot.getBoundingClientRect();
-    if (rect.width < 1 && rect.height < 1) continue;
-    targets.push({
-      id,
-      cx: rect.left + rect.width / 2,
-      cy: rect.top + rect.height / 2,
-      rw: rect.width,
-      rh: rect.height,
-    });
+    const center = spotCenter(spot);
+    if (!id || !center) return;
+    targets.push({ id, cx: center.x, cy: center.y, rw: 0, rh: 0 });
+  });
+  return hitStation(x, y, targets);
+}
+
+function spotCenter(spot: SVGGraphicsElement): { x: number; y: number } | null {
+  const rect = spot.getBoundingClientRect();
+  if (rect.width >= 0.5 || rect.height >= 0.5) {
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   }
-  return hitStation(x, y, separateStations(targets));
+  const svg = spot.ownerSVGElement;
+  const matrix = spot.getScreenCTM();
+  if (!svg || !matrix) return null;
+  const box = spot.getBBox();
+  const point = svg.createSVGPoint();
+  point.x = box.x + box.width / 2;
+  point.y = box.y + box.height / 2;
+  const screen = point.matrixTransform(matrix);
+  return { x: screen.x, y: screen.y };
 }
 
 viewHost.addEventListener('click', (event) => {

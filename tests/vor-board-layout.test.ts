@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hitStation, separateStations } from '../src/vor/hit';
+import { hitStation } from '../src/vor/hit';
+import { RIGHT_TURN_SPOTS, SPOT_CENTERS } from '../src/vor/board';
 import { afterSequenceTick, spikeCount, tonesForDisplay } from '../src/vor/sequence';
 import { boxesOverlap, labelLines, PHONE_EN_PX, PHONE_KO_PX, placeNameChips, stationLabels } from '../src/vor/station-label';
 import { placeStepButtons, stepRowFits } from '../src/vor/step-row';
@@ -89,15 +90,25 @@ describe('firing marks and taps', () => {
     ];
     expect(hitStation(16, 0, stations)).toBe('rhc');
     expect(hitStation(32, 0, stations)).toBe('amp');
-    expect(hitStation(16, 0, separateStations(stations, 24))).toBe('rhc');
   });
 
-  it('does not let a wide shape steal a nearer nucleus', () => {
-    const stations = [
-      { id: 'nerve', cx: 40, cy: 0, rw: 160, rh: 40 },
-      { id: 'mvn', cx: 0, cy: 0, rw: 10, rh: 8 },
-    ];
-    expect(hitStation(8, 0, stations)).toBe('mvn');
+  it('opens the station whose centre was tapped at phone widths', () => {
+    const viewW = 1200;
+    const viewH = 880;
+    for (const width of [375, 390, 412]) {
+      const height = (width * viewH) / viewW;
+      const targets = Object.entries(SPOT_CENTERS).map(([id, [x, y]]) => ({
+        id,
+        cx: (x / viewW) * width,
+        cy: (y / viewH) * height,
+        rw: 10,
+        rh: 8,
+      }));
+      for (const id of RIGHT_TURN_SPOTS) {
+        const spot = targets.find((item) => item.id === id);
+        expect(hitStation(spot!.cx, spot!.cy, targets), `${id} at ${width}`).toBe(id);
+      }
+    }
   });
 
   it('ends playback on the last step and stops when asked', () => {
@@ -122,6 +133,8 @@ describe('view caption and advanced buttons', () => {
     expect(main).toContain("toolbar.querySelectorAll<HTMLButtonElement>('[data-maneuver]')");
     const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
     expect(css).toContain('.vor-toolbar button[aria-pressed="true"]');
+    expect(css).toContain('min-height: 55vh');
+    expect(css).toContain('right: calc(23vw + 64px)');
   });
 });
 
