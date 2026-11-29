@@ -18,6 +18,9 @@ export type PathwayStep = {
   nodes: StepNode[];
   captionEn: string;
   captionKo: string;
+  /** Short name drawn beside the number. English first, Korean below. */
+  shortEn: string;
+  shortKo: string;
 };
 
 const RIGHT: PathwayStep[] = [
@@ -30,6 +33,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Right horizontal cupula and hair cells excite. The left canal inhibits.',
     captionKo: '오른쪽 수평반고리관 팽대부릉과 유모세포가 흥분합니다. 왼쪽은 억제됩니다.',
+    shortEn: 'R HC',
+    shortKo: '우 수평관',
   },
   {
     n: 2,
@@ -40,6 +45,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Right vestibular nerve firing rises. Left firing falls.',
     captionKo: '오른쪽 전정신경 발사가 늘고, 왼쪽은 줄어듭니다.',
+    shortEn: 'R VN',
+    shortKo: '우 전정신경',
   },
   {
     n: 3,
@@ -50,6 +57,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Right medial vestibular nucleus (horizontal) is driven up.',
     captionKo: '오른쪽 내측전정핵(수평)이 흥분합니다.',
+    shortEn: 'R MVN',
+    shortKo: '우 내측전정핵',
   },
   {
     n: 4,
@@ -60,6 +69,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Left abducens nucleus is excited. The right abducens nucleus is inhibited.',
     captionKo: '왼쪽 외전신경핵이 흥분하고, 오른쪽 외전신경핵은 억제됩니다.',
+    shortEn: 'L VI',
+    shortKo: '좌 외전신경핵',
   },
   {
     n: 5,
@@ -70,6 +81,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Left lateral rectus contracts.',
     captionKo: '왼쪽 외직근이 수축합니다.',
+    shortEn: 'L LR',
+    shortKo: '좌 외직근',
   },
   {
     n: 6,
@@ -77,6 +90,8 @@ const RIGHT: PathwayStep[] = [
     nodes: [{ id: 'mlf-rh', tone: 'warm' }],
     captionEn: 'Left abducens interneurons climb the MLF.',
     captionKo: '왼쪽 외전신경핵의 사이신경원이 내측세로다발을 올라갑니다.',
+    shortEn: 'MLF',
+    shortKo: '내측세로다발',
   },
   {
     n: 7,
@@ -84,6 +99,8 @@ const RIGHT: PathwayStep[] = [
     nodes: [{ id: 'r-iii-mr', tone: 'warm' }],
     captionEn: 'Right oculomotor nucleus, medial rectus subnucleus.',
     captionKo: '오른쪽 동안신경핵, 내직근 구역.',
+    shortEn: 'R III',
+    shortKo: '우 동안신경핵',
   },
   {
     n: 8,
@@ -94,6 +111,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Right medial rectus contracts.',
     captionKo: '오른쪽 내직근이 수축합니다.',
+    shortEn: 'R MR',
+    shortKo: '우 내직근',
   },
   {
     n: 9,
@@ -104,6 +123,8 @@ const RIGHT: PathwayStep[] = [
     ],
     captionEn: 'Both eyes rotate left. Compensatory slow phase. About 7–15 ms in all.',
     captionKo: '양쪽 눈이 왼쪽으로 돕니다. 보상성 느린 상. 전체 약 7–15 ms.',
+    shortEn: 'Eyes',
+    shortKo: '양쪽 눈',
   },
 ];
 
@@ -128,6 +149,14 @@ const MIRROR: Record<string, string> = {
   'l-iii-mr': 'r-iii-mr',
 };
 
+function mirrorSide(text: string): string {
+  return text.replaceAll('R ', 'TEMP ').replaceAll('L ', 'R ').replaceAll('TEMP ', 'L ');
+}
+
+function mirrorSideKo(text: string): string {
+  return text.replaceAll('우 ', 'TEMP ').replaceAll('좌 ', '우 ').replaceAll('TEMP ', '좌 ');
+}
+
 function mirrorText(text: string, to: 'en' | 'ko'): string {
   if (to === 'en') {
     return text
@@ -148,6 +177,8 @@ export function yawSequence(turn: TurnWay): PathwayStep[] {
     nodes: step.nodes.map((node) => ({ ...node, id: MIRROR[node.id] ?? node.id })),
     captionEn: mirrorText(step.captionEn, 'en'),
     captionKo: mirrorText(step.captionKo, 'ko'),
+    shortEn: mirrorSide(step.shortEn),
+    shortKo: mirrorSideKo(step.shortKo),
   }));
 }
 

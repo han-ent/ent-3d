@@ -1,40 +1,14 @@
+import { labelLines, stationLabels } from './station-label';
 import type { PathwayStep } from './sequence';
-
-/** Screen positions in the top-view drawing. Patient right is on the left. */
-const AT: Record<string, [number, number]> = {
-  rhc: [198, 392],
-  lhc: [802, 392],
-  'rhc-amp': [250, 408],
-  'lhc-amp': [750, 408],
-  'rvn-h': [445, 430],
-  'lvn-h': [555, 430],
-  'r-vi': [430, 368],
-  'l-vi': [570, 368],
-  'r-lr': [228, 228],
-  'l-lr': [772, 228],
-  'mlf-rh': [500, 318],
-  'mlf-lh': [500, 340],
-  'r-iii-mr': [455, 276],
-  'l-iii-mr': [545, 276],
-  'r-mr': [390, 214],
-  'l-mr': [610, 214],
-  'r-eye': [320, 196],
-  'l-eye': [680, 196],
-};
 
 export type BoardPaint = {
   steps: PathwayStep[];
-  /** Revealed step count. 0 hides the walk; 1..n lights steps up to that number. */
   revealed: number;
   current: number;
   broken: ReadonlySet<string>;
-  /** Pupil shift in px. Positive moves both eyes toward screen right (patient left). */
   gazePx: number;
-  /** Cupula bend in degrees, positive = excitatory for the side shown in the inset. */
   cupulaDeg: number;
-  /** Endolymph arrow. 1 = excitatory flow, -1 = inhibitory, 0 = still. */
   flow: number;
-  /** 0..1 pulse density from firing rate. */
   rate: number;
   insetSide: 'right' | 'left';
   captionMain: string;
@@ -42,44 +16,29 @@ export type BoardPaint = {
   progress: number;
   activeNodes: ReadonlyMap<string, 'warm' | 'cool'>;
   turn: 'right' | 'left';
+  lang: { en: boolean; ko: boolean };
 };
+
+const EYE = { r: 400, l: 800, y: 176 };
 
 export function mountBoard(host: HTMLElement): void {
   host.innerHTML = `
-    <svg class="vor-board-svg" viewBox="0 0 1000 760" role="img" aria-label="Top view of the vestibulo-ocular pathway">
-      <rect width="1000" height="760" fill="#c4c2bc"></rect>
-      <ellipse cx="500" cy="390" rx="360" ry="270" fill="#d9d4cb" stroke="#5c584f" stroke-width="3"></ellipse>
-      <path d="M500 78 L448 150 L552 150 Z" fill="#d9d4cb" stroke="#5c584f" stroke-width="3"></path>
-      <ellipse cx="150" cy="390" rx="36" ry="58" fill="#cfc8bc" stroke="#5c584f" stroke-width="2"></ellipse>
-      <ellipse cx="850" cy="390" rx="36" ry="58" fill="#cfc8bc" stroke="#5c584f" stroke-width="2"></ellipse>
-      <ellipse cx="500" cy="300" rx="54" ry="34" fill="#efe8dc" stroke="#8a8174" stroke-width="2"></ellipse>
-      <ellipse cx="500" cy="390" rx="96" ry="58" fill="#f3eee6" stroke="#8a8174" stroke-width="2"></ellipse>
-      <path d="M452 448 L500 530 L548 448" fill="#efe8dc" stroke="#8a8174" stroke-width="2"></path>
-      <path class="vor-link" data-link="right" d="M198 392 L250 408 L445 430 L570 368 L772 228" fill="none" stroke="#c4562a" stroke-width="4" stroke-linecap="round"></path>
-      <path class="vor-link" data-link="right" d="M570 368 L500 318 L455 276 L390 214" fill="none" stroke="#c4562a" stroke-width="4" stroke-linecap="round"></path>
-      <path class="vor-link" data-link="left" d="M802 392 L750 408 L555 430 L430 368 L228 228" fill="none" stroke="#c4562a" stroke-width="4" stroke-linecap="round"></path>
-      <path class="vor-link" data-link="left" d="M430 368 L500 340 L545 276 L610 214" fill="none" stroke="#c4562a" stroke-width="4" stroke-linecap="round"></path>
-      ${eye(320, 196, 'r')}
-      ${eye(680, 196, 'l')}
-      ${muscle(250, 196, 292, 196, 'r-lr')}
-      ${muscle(348, 196, 400, 210, 'r-mr')}
-      ${muscle(600, 210, 652, 196, 'l-mr')}
-      ${muscle(708, 196, 750, 196, 'l-lr')}
-      ${canal(198, 392, 'r')}
-      ${canal(802, 392, 'l')}
-      ${nodes()}
-      <g data-badges>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<text class="vor-badge" data-badge="${n}" text-anchor="middle"></text>`).join('')}</g>
-      <g data-inset>
-        <rect x="36" y="548" width="300" height="176" rx="8" fill="#f7f5f0" stroke="#5c584f"></rect>
-        <text x="52" y="574" font-size="15" font-weight="600" fill="#222" data-inset-title>R horizontal canal</text>
-        <circle cx="186" cy="650" r="48" fill="none" stroke="#5c584f" stroke-width="8"></circle>
-        <path data-flow d="M150 614 C170 590 210 590 230 620" fill="none" stroke="#c4562a" stroke-width="3" marker-end="url(#vor-arrow)"></path>
-        <path data-cupula d="M186 602 L186 650" stroke="#8c2f1b" stroke-width="4" stroke-linecap="round"></path>
-        <circle cx="186" cy="602" r="7" fill="#8c2f1b"></circle>
-      </g>
+    <svg class="vor-board-svg" viewBox="0 0 1200 880" role="img" aria-label="Dorsal view of the vestibulo-ocular pathway">
+      <rect width="1200" height="880" fill="#c4c2bc"></rect>
+      ${skull()}
+      ${brainstem()}
+      ${labyrinth('r', 228, 500)}
+      ${labyrinth('l', 972, 500)}
+      ${nerves()}
+      ${eye('r', EYE.r, EYE.y)}
+      ${eye('l', EYE.l, EYE.y)}
+      ${muscles()}
+      ${nuclei()}
+      <g data-labels></g>
+      ${inset()}
       <defs>
-        <marker id="vor-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-          <path d="M0 0 L8 4 L0 8 Z" fill="#c4562a"></path>
+        <marker id="vor-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" fill="#c4562a"></path>
         </marker>
       </defs>
     </svg>
@@ -92,124 +51,239 @@ export function mountBoard(host: HTMLElement): void {
   `;
 }
 
-function eye(cx: number, cy: number, side: 'r' | 'l'): string {
+function skull(): string {
   return `
-    <g data-eye="${side}">
-      <ellipse cx="${cx}" cy="${cy}" rx="42" ry="34" fill="#f7f5f0" stroke="#222" stroke-width="2"></ellipse>
-      <circle cx="${cx}" cy="${cy}" r="16" fill="#6e8f92"></circle>
-      <circle data-pupil="${side}" cx="${cx}" cy="${cy}" r="7" fill="#222"></circle>
+    <ellipse cx="600" cy="430" rx="430" ry="310" fill="#d7d1c7" stroke="#4e493f" stroke-width="3"></ellipse>
+    <path d="M600 78 L548 156 L652 156 Z" fill="#d7d1c7" stroke="#4e493f" stroke-width="3"></path>
+    <ellipse cx="168" cy="430" rx="34" ry="62" fill="#cfc6ba" stroke="#4e493f" stroke-width="2"></ellipse>
+    <ellipse cx="1032" cy="430" rx="34" ry="62" fill="#cfc6ba" stroke="#4e493f" stroke-width="2"></ellipse>
+    <path d="M250 250 C310 210 360 200 400 210" fill="none" stroke="#b7aea2" stroke-width="10" stroke-linecap="round"></path>
+    <path d="M950 250 C890 210 840 200 800 210" fill="none" stroke="#b7aea2" stroke-width="10" stroke-linecap="round"></path>`;
+}
+
+function brainstem(): string {
+  return `
+    <g data-stem>
+      <path d="M520 560 C540 500 560 470 600 468 C640 470 660 500 680 560 C670 640 530 640 520 560 Z" fill="#efe6da" stroke="#6a6156" stroke-width="2"></path>
+      <path d="M430 360 C430 300 770 300 770 390 C770 470 430 470 430 390 Z" fill="#f4ece2" stroke="#6a6156" stroke-width="2"></path>
+      <path d="M545 268 C545 236 655 236 655 274 C655 312 545 312 545 274 Z" fill="#f7f1e8" stroke="#6a6156" stroke-width="2"></path>
+      <path d="M470 340 C520 300 680 300 730 340" fill="none" stroke="#c3b6a6" stroke-width="8" stroke-linecap="round"></path>
+      <path d="M470 400 C520 440 680 440 730 400" fill="none" stroke="#c3b6a6" stroke-width="8" stroke-linecap="round"></path>
+      <path d="M586 330 L614 410 L586 520 L558 410 Z" fill="#fbf7f1" stroke="#b7aa9b" stroke-width="1.5"></path>
+      <path data-node="mlf-rh" class="vor-mlf" d="M588 300 C586 340 584 390 586 450" fill="none" stroke="#b7aa9b" stroke-width="7" stroke-linecap="round"></path>
+      <path data-node="mlf-lh" class="vor-mlf" d="M612 300 C614 340 616 390 614 450" fill="none" stroke="#b7aa9b" stroke-width="7" stroke-linecap="round"></path>
     </g>`;
 }
 
-function muscle(x1: number, y1: number, x2: number, y2: number, id: string): string {
-  return `<line data-node="${id}" class="vor-muscle" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#b9a898" stroke-width="8" stroke-linecap="round"></line>`;
-}
-
-function canal(cx: number, cy: number, side: 'r' | 'l'): string {
+function labyrinth(side: 'r' | 'l', cx: number, cy: number): string {
+  const flip = side === 'l' ? `translate(${cx} ${cy}) scale(-1 1)` : `translate(${cx} ${cy})`;
   return `
-    <g data-canal="${side}">
-      <ellipse cx="${cx}" cy="${cy}" rx="46" ry="28" fill="none" stroke="#8a8174" stroke-width="5"></ellipse>
-      <circle cx="${cx + (side === 'r' ? 34 : -34)}" cy="${cy + 8}" r="10" fill="#efe8dc" stroke="#5c584f"></circle>
+    <g data-canal="${side}" transform="${flip}">
+      <path d="M-8 -36 C-48 -36 -58 8 -28 28 C2 46 36 20 28 -8 C22 -28 8 -28 -8 -36" fill="none" stroke="#6a6156" stroke-width="10" stroke-linecap="round"></path>
+      <ellipse cx="30" cy="-6" rx="16" ry="12" fill="#efe6da" stroke="#6a6156" stroke-width="2"></ellipse>
+      <path d="M18 8 C8 20 -8 18 -16 8" fill="none" stroke="#8a7d6d" stroke-width="4" stroke-linecap="round"></path>
     </g>`;
 }
 
-function nodes(): string {
-  return Object.entries(AT)
-    .map(([id, [x, y]]) => {
-      return `<g data-spot="${id}"><circle class="vor-spot" cx="${x}" cy="${y}" r="16" fill="#efe8dc" stroke="#5c584f"></circle><g data-pulses="${id}">${pulses(x, y)}</g></g>`;
-    })
-    .join('');
+function nerves(): string {
+  return `
+    <path data-nerve="right" class="vor-nerve" d="M258 492 C310 470 390 530 492 548" fill="none" stroke="#cbbba6" stroke-width="16" stroke-linecap="round"></path>
+    <path data-nerve="right" class="vor-nerve-core" d="M258 492 C310 470 390 530 492 548" fill="none" stroke="#f3eadf" stroke-width="6" stroke-linecap="round"></path>
+    <path data-nerve="left" class="vor-nerve" d="M942 492 C890 470 810 530 708 548" fill="none" stroke="#cbbba6" stroke-width="16" stroke-linecap="round"></path>
+    <path data-nerve="left" class="vor-nerve-core" d="M942 492 C890 470 810 530 708 548" fill="none" stroke="#f3eadf" stroke-width="6" stroke-linecap="round"></path>
+    <path data-link="right" class="vor-fiber" d="M492 548 C540 520 600 500 668 458" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="right" class="vor-fiber" d="M668 458 C760 360 860 240 868 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="right" class="vor-fiber" d="M600 352 C560 330 548 318 548 308" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="right" class="vor-fiber" d="M548 300 C500 250 470 210 468 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="left" class="vor-fiber" d="M708 548 C660 520 600 500 532 458" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="left" class="vor-fiber" d="M532 458 C440 360 340 240 332 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="left" class="vor-fiber" d="M600 352 C640 330 652 318 652 308" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <path data-link="left" class="vor-fiber" d="M652 300 C700 250 730 210 732 196" fill="none" stroke="#c4562a" stroke-width="5" stroke-linecap="round"></path>
+    <g data-spikes="right">${[0, 1, 2, 3].map((i) => `<circle class="vor-pulse" cx="${280 + i * 28}" cy="${500 - i * 6}" r="4" data-pulse="${i}"></circle>`).join('')}</g>
+    <g data-spikes="left">${[0, 1, 2, 3].map((i) => `<circle class="vor-pulse" cx="${920 - i * 28}" cy="${500 - i * 6}" r="4" data-pulse="${i}"></circle>`).join('')}</g>`;
 }
 
-function pulses(x: number, y: number): string {
-  return [0, 1, 2, 3]
-    .map((i) => `<circle class="vor-pulse" cx="${x + 22 + i * 8}" cy="${y - 18}" r="3" data-pulse="${i}"></circle>`)
-    .join('');
+function eye(side: 'r' | 'l', cx: number, cy: number): string {
+  return `
+    <g data-eye="${side}" transform="translate(${cx} ${cy})">
+      <ellipse cx="0" cy="2" rx="52" ry="44" fill="#f6f1e8" stroke="#2c2824" stroke-width="2"></ellipse>
+      <ellipse cx="-6" cy="4" rx="34" ry="30" fill="#e6ddd0"></ellipse>
+      <ellipse cx="8" cy="0" rx="20" ry="20" fill="#d7e6e4" stroke="#243233" stroke-width="1.5"></ellipse>
+      <circle data-pupil="${side}" data-home="8" cx="8" cy="0" r="8" fill="#1b1b1b"></circle>
+      <circle cx="12" cy="-4" r="2.5" fill="#ffffff" opacity="0.8"></circle>
+    </g>`;
+}
+
+function muscles(): string {
+  return `
+    <path data-node="r-lr" class="vor-muscle" d="M300 176 C340 150 360 148 362 176 C360 204 340 202 300 176 Z"></path>
+    <path data-node="r-mr" class="vor-muscle" d="M520 190 C490 168 460 166 448 184 C460 206 492 208 520 194 Z"></path>
+    <path data-node="l-mr" class="vor-muscle" d="M680 190 C710 168 740 166 752 184 C740 206 708 208 680 194 Z"></path>
+    <path data-node="l-lr" class="vor-muscle" d="M900 176 C860 150 840 148 838 176 C840 204 860 202 900 176 Z"></path>`;
+}
+
+function nuclei(): string {
+  return `
+    <ellipse data-spot="r-iii-mr" class="vor-nucleus" cx="548" cy="286" rx="16" ry="12"></ellipse>
+    <ellipse data-spot="l-iii-mr" class="vor-nucleus" cx="652" cy="286" rx="16" ry="12"></ellipse>
+    <ellipse data-spot="r-vi" class="vor-nucleus" cx="548" cy="430" rx="18" ry="13"></ellipse>
+    <ellipse data-spot="l-vi" class="vor-nucleus" cx="668" cy="430" rx="18" ry="13"></ellipse>
+    <ellipse data-spot="rvn-h" class="vor-nucleus" cx="512" cy="548" rx="22" ry="14"></ellipse>
+    <ellipse data-spot="lvn-h" class="vor-nucleus" cx="688" cy="548" rx="22" ry="14"></ellipse>
+    <ellipse data-spot="rhc" class="vor-nucleus" cx="250" cy="492" rx="14" ry="10"></ellipse>
+    <ellipse data-spot="lhc" class="vor-nucleus" cx="950" cy="492" rx="14" ry="10"></ellipse>
+    <ellipse data-spot="rhc-amp" class="vor-nucleus" cx="300" cy="500" rx="12" ry="9"></ellipse>
+    <ellipse data-spot="lhc-amp" class="vor-nucleus" cx="900" cy="500" rx="12" ry="9"></ellipse>
+    <ellipse data-spot="r-mr" class="vor-nucleus" cx="490" cy="190" rx="10" ry="8"></ellipse>
+    <ellipse data-spot="l-mr" class="vor-nucleus" cx="710" cy="190" rx="10" ry="8"></ellipse>
+    <ellipse data-spot="r-lr" class="vor-nucleus" cx="340" cy="176" rx="10" ry="8"></ellipse>
+    <ellipse data-spot="l-lr" class="vor-nucleus" cx="860" cy="176" rx="10" ry="8"></ellipse>
+    <ellipse data-spot="mlf-rh" class="vor-nucleus" cx="592" cy="360" rx="8" ry="16"></ellipse>
+    <ellipse data-spot="mlf-lh" class="vor-nucleus" cx="608" cy="360" rx="8" ry="16"></ellipse>
+    <ellipse data-spot="r-eye" class="vor-nucleus" cx="400" cy="176" rx="8" ry="8" opacity="0"></ellipse>
+    <ellipse data-spot="l-eye" class="vor-nucleus" cx="800" cy="176" rx="8" ry="8" opacity="0"></ellipse>`;
+}
+
+function inset(): string {
+  return `
+    <g data-inset transform="translate(24 660)">
+      <rect width="360" height="196" rx="10" fill="#f7f5f0" stroke="#4e493f"></rect>
+      <text x="16" y="28" font-size="15" font-weight="700" fill="#222" data-inset-title>R horizontal canal</text>
+      <text x="16" y="48" font-size="13" fill="#5c584f" data-inset-sub>우 수평반고리관</text>
+      <path d="M70 130 C70 78 150 70 176 108 C196 136 160 162 118 150" fill="none" stroke="#4e493f" stroke-width="18" stroke-linecap="round"></path>
+      <path d="M70 130 C70 78 150 70 176 108 C196 136 160 162 118 150" fill="none" stroke="#f4efe6" stroke-width="8" stroke-linecap="round"></path>
+      <ellipse cx="186" cy="112" rx="22" ry="16" fill="#f4efe6" stroke="#4e493f" stroke-width="2"></ellipse>
+      <path data-flow d="M86 112 C120 92 150 96 176 112" fill="none" stroke="#c4562a" stroke-width="3" marker-end="url(#vor-arrow)"></path>
+      <path data-cupula d="M186 96 L186 128" stroke="#8c2f1b" stroke-width="4" stroke-linecap="round"></path>
+      <text x="210" y="108" font-size="12" fill="#5c584f">cupula</text>
+      <text x="210" y="148" font-size="12" fill="#5c584f">endolymph</text>
+    </g>`;
 }
 
 export function paintBoard(host: HTMLElement, paint: BoardPaint): void {
-  host.querySelectorAll<SVGElement>('[data-spot]').forEach((spot) => {
-    const id = spot.dataset.spot ?? '';
+  host.querySelectorAll<SVGElement>('[data-spot], [data-node]').forEach((spot) => {
+    const id = spot.dataset.spot ?? spot.dataset.node ?? '';
     const tone = paint.activeNodes.get(id);
-    const circle = spot.querySelector('circle');
-    if (!circle) return;
-    circle.classList.toggle('is-warm', tone === 'warm');
-    circle.classList.toggle('is-cool', tone === 'cool');
-    circle.classList.toggle('is-broken', paint.broken.has(id));
+    spot.classList.toggle('is-warm', tone === 'warm');
+    spot.classList.toggle('is-cool', tone === 'cool');
+    spot.classList.toggle('is-broken', paint.broken.has(id));
     const on = paint.current > 0 && paint.steps[paint.current - 1]?.nodes.some((node) => node.id === id);
-    circle.classList.toggle('is-now', on);
-    const count = tone === 'warm' ? Math.round(paint.rate * 4) : tone === 'cool' ? 1 : 0;
-    spot.querySelectorAll<SVGElement>('[data-pulse]').forEach((dot) => {
-      const index = Number(dot.dataset.pulse);
-      dot.classList.toggle('is-on', index < count);
-      dot.classList.toggle('is-cool', tone === 'cool' && index === 0);
+    spot.classList.toggle('is-now', on);
+  });
+  const nerveSide = paint.turn;
+  host.querySelectorAll<SVGElement>('[data-nerve]').forEach((nerve) => {
+    const on = nerve.dataset.nerve === nerveSide && (paint.activeNodes.has(nerveSide === 'right' ? 'rhc-amp' : 'lhc-amp') || paint.rate > 0);
+    nerve.classList.toggle('is-warm', on && !paint.broken.has(nerveSide === 'right' ? 'rhc-amp' : 'lhc-amp'));
+    nerve.classList.toggle('is-broken', paint.broken.has(nerveSide === 'right' ? 'rhc' : 'lhc') && nerve.dataset.nerve === nerveSide);
+  });
+  host.querySelectorAll<SVGElement>('[data-link]').forEach((link) => {
+    link.classList.toggle('is-quiet', link.dataset.link !== paint.turn);
+    link.classList.toggle('is-broken', paint.broken.size > 0 && link.dataset.link === paint.turn);
+  });
+  host.querySelectorAll<SVGGElement>('[data-spikes]').forEach((group) => {
+    const on = group.dataset.spikes === paint.turn;
+    const count = on ? Math.round(paint.rate * 4) : 0;
+    group.querySelectorAll<SVGElement>('[data-pulse]').forEach((dot) => {
+      dot.classList.toggle('is-on', Number(dot.dataset.pulse) < count);
     });
   });
-  host.querySelectorAll<SVGElement>('[data-node]').forEach((line) => {
-    const id = line.dataset.node ?? '';
-    const tone = paint.activeNodes.get(id);
-    line.classList.toggle('is-warm', tone === 'warm');
-    line.classList.toggle('is-cool', tone === 'cool');
+  host.querySelectorAll<SVGGElement>('[data-eye]').forEach((eye) => {
+    const id = eye.dataset.eye === 'r' ? 'r-eye' : 'l-eye';
+    eye.classList.toggle('is-warm', paint.activeNodes.get(id) === 'warm');
   });
-  const gaze = Math.max(-26, Math.min(26, paint.gazePx));
-  for (const side of ['r', 'l'] as const) {
-    const pupil = host.querySelector<SVGCircleElement>(`[data-pupil="${side}"]`);
-    const home = side === 'r' ? 320 : 680;
-    if (pupil) pupil.setAttribute('cx', String(home + gaze));
-  }
+  const gaze = Math.max(-22, Math.min(22, paint.gazePx));
+  host.querySelectorAll<SVGCircleElement>('[data-pupil]').forEach((pupil) => {
+    const home = Number(pupil.dataset.home ?? '0');
+    pupil.setAttribute('cx', String(home + gaze));
+  });
   const cupula = host.querySelector<SVGPathElement>('[data-cupula]');
   if (cupula) {
-    const bend = Math.max(-32, Math.min(32, paint.cupulaDeg));
-    const tipX = 186 + Math.sin((bend * Math.PI) / 180) * 48;
-    const tipY = 650 - Math.cos((bend * Math.PI) / 180) * 48;
-    cupula.setAttribute('d', `M${tipX} ${tipY} L186 650`);
+    const bend = Math.max(-36, Math.min(36, paint.cupulaDeg));
+    const rad = (bend * Math.PI) / 180;
+    const tipX = 186 + Math.sin(rad) * 32;
+    const tipY = 128 - Math.cos(rad) * 32;
+    cupula.setAttribute('d', `M${tipX.toFixed(1)} ${tipY.toFixed(1)} L186 128`);
   }
   const flow = host.querySelector<SVGPathElement>('[data-flow]');
   if (flow) {
-    flow.setAttribute('d', paint.flow >= 0 ? 'M150 614 C170 590 210 590 230 620' : 'M230 620 C210 590 170 590 150 614');
-    flow.style.opacity = paint.flow === 0 ? '0.25' : '1';
+    flow.setAttribute('d', paint.flow >= 0 ? 'M86 112 C120 92 150 96 176 112' : 'M176 112 C150 96 120 92 86 112');
+    flow.style.opacity = paint.flow === 0 ? '0.3' : '1';
   }
   const title = host.querySelector('[data-inset-title]');
-  if (title) title.textContent = paint.insetSide === 'right' ? 'R horizontal canal' : 'L horizontal canal';
-  const main = host.querySelector('[data-seq-main]');
-  const sub = host.querySelector('[data-seq-sub]');
-  if (main) main.textContent = paint.captionMain;
+  const sub = host.querySelector('[data-inset-sub]');
+  const insetEn = paint.insetSide === 'right' ? 'R horizontal canal' : 'L horizontal canal';
+  const insetKo = paint.insetSide === 'right' ? '우 수평반고리관' : '좌 수평반고리관';
+  if (title) title.textContent = paint.lang.ko && !paint.lang.en ? insetKo : insetEn;
   if (sub) {
-    sub.textContent = paint.captionSub;
-    sub.toggleAttribute('hidden', paint.captionSub.length === 0);
+    sub.textContent = paint.lang.en && paint.lang.ko ? insetKo : '';
+    sub.toggleAttribute('hidden', !(paint.lang.en && paint.lang.ko));
+  }
+  paintNames(host, paint);
+  const main = host.querySelector('[data-seq-main]');
+  const capSub = host.querySelector('[data-seq-sub]');
+  if (main) main.textContent = paint.captionMain;
+  if (capSub) {
+    capSub.textContent = paint.captionSub;
+    capSub.toggleAttribute('hidden', paint.captionSub.length === 0);
   }
   const fill = host.querySelector<HTMLElement>('[data-seq-fill]');
   if (fill) fill.style.width = `${Math.max(0, Math.min(1, paint.progress)) * 100}%`;
   const steps = host.querySelector('[data-seq-steps]');
   if (steps && steps.childElementCount !== paint.steps.length) {
-    steps.innerHTML = paint.steps
-      .map((step) => `<button type="button" data-step="${step.n}">${step.n}</button>`)
-      .join('');
+    steps.innerHTML = paint.steps.map((step) => `<button type="button" data-step="${step.n}">${step.n}</button>`).join('');
   }
   steps?.querySelectorAll('button').forEach((button) => {
     const n = Number(button.dataset.step);
-    button.classList.toggle('is-on', n <= paint.revealed);
+    button.classList.toggle('is-on', paint.current > 0 ? n === paint.current : n <= paint.revealed);
     button.setAttribute('aria-current', n === paint.current ? 'step' : 'false');
   });
-  host.querySelectorAll<SVGElement>('[data-link]').forEach((link) => {
-    const side = link.dataset.link;
-    link.classList.toggle('is-quiet', side !== paint.turn);
-    link.classList.toggle('is-broken', paint.broken.size > 0 && side === paint.turn);
-  });
-  host.querySelectorAll<SVGTextElement>('[data-badge]').forEach((badge) => {
-    const n = Number(badge.dataset.badge);
-    const step = paint.steps.find((item) => item.n === n);
-    const id = step?.nodes.find((node) => node.tone === 'warm')?.id;
-    const at = id ? AT[id] : undefined;
-    if (!id || !at || paint.revealed < 1) {
-      badge.textContent = '';
-      return;
+}
+
+function paintNames(host: HTMLElement, paint: BoardPaint): void {
+  const layer = host.querySelector('[data-labels]');
+  if (!layer) return;
+  const boxes = stationLabels(paint.turn);
+  if (layer.childElementCount !== boxes.length) {
+    layer.innerHTML = boxes
+      .map(
+        (box) => `
+        <g data-name="${box.n}">
+          <line class="vor-leader"></line>
+          <rect class="vor-nameplate" rx="4"></rect>
+          <text class="vor-name-main"></text>
+          <text class="vor-name-sub"></text>
+        </g>`,
+      )
+      .join('');
+  }
+  layer.querySelectorAll<SVGGElement>('[data-name]').forEach((group) => {
+    const box = boxes.find((item) => item.n === Number(group.dataset.name));
+    if (!box) return;
+    const lines = labelLines(box, paint.lang);
+    const plate = group.querySelector('rect');
+    const leader = group.querySelector('line');
+    const main = group.querySelector('.vor-name-main');
+    const subLine = group.querySelector('.vor-name-sub');
+    const height = lines.sub ? box.h : 28;
+    plate?.setAttribute('x', String(box.x));
+    plate?.setAttribute('y', String(box.y));
+    plate?.setAttribute('width', String(box.w));
+    plate?.setAttribute('height', String(height));
+    const fromX = box.ax < box.x ? box.x : box.x + box.w;
+    leader?.setAttribute('x1', String(fromX));
+    leader?.setAttribute('y1', String(box.y + height / 2));
+    leader?.setAttribute('x2', String(box.ax));
+    leader?.setAttribute('y2', String(box.ay));
+    main?.setAttribute('x', String(box.x + 8));
+    main?.setAttribute('y', String(box.y + 18));
+    if (main) main.textContent = lines.main;
+    subLine?.setAttribute('x', String(box.x + 8));
+    subLine?.setAttribute('y', String(box.y + 36));
+    if (subLine) {
+      subLine.textContent = lines.sub;
+      subLine.toggleAttribute('hidden', lines.sub.length === 0);
     }
-    badge.textContent = String(n);
-    badge.setAttribute('opacity', n <= paint.revealed ? '1' : '0.28');
-    badge.setAttribute('x', String(at[0]));
-    badge.setAttribute('y', String(at[1] + 5));
-    badge.classList.toggle('is-on', n <= paint.revealed && paint.activeNodes.get(id) === 'warm');
+    group.classList.toggle('is-now', paint.current === box.n);
   });
 }
 

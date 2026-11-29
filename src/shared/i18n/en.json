@@ -209,7 +209,7 @@
   "vor.slow": "Slow phase",
   "vor.resetHead": "Reset head",
   "vor.showInhibition": "Show inhibition",
-  "vor.more": "More",
+  "vor.more": "Advanced",
   "vor.gainRaw": "Includes spontaneous nystagmus (before correction)",
   "vor.gainCorrected": "Corrected",
   "vor.sequencePlay": "Play order",

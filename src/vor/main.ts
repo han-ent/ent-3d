@@ -42,22 +42,27 @@ workspace.innerHTML = `
     <div class="vor-toolbar" id="vor-toolbar">
       <div class="vor-bar">
         <div class="vor-scroll" id="vor-maneuvers"></div>
-        <label class="vor-yaw-ctl">
-          <span data-i18n="vor.yawLeft"></span>
-          <input type="range" id="vor-yaw" min="-150" max="150" step="5" value="0">
-          <span data-i18n="vor.yawRight"></span>
-        </label>
+        <label class="vor-slider vor-speed"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
         <button type="button" id="vor-sequence" data-i18n="vor.sequencePlay" aria-pressed="false"></button>
         <button type="button" id="vor-more" class="vor-more" data-i18n="vor.more" aria-expanded="false"></button>
       </div>
       <div class="vor-scroll" id="vor-tools">
         <div class="vor-extra" id="vor-extra"></div>
-        <label class="vor-slider"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
+        <label class="vor-yaw-ctl">
+          <span data-i18n="vor.yawLeft"></span>
+          <input type="range" id="vor-yaw" min="-150" max="150" step="5" value="0">
+          <span data-i18n="vor.yawRight"></span>
+        </label>
         <div class="vor-inline" id="vor-views"></div>
         <div class="vor-inline" id="vor-drag"></div>
         <button type="button" id="vor-reset" data-i18n="vor.resetHead"></button>
         <button type="button" id="vor-inhibition" data-i18n="vor.showInhibition" aria-pressed="false"></button>
         <button type="button" id="vor-schematic" data-i18n="vor.schematic" aria-pressed="false"></button>
+        <div class="vor-seg" id="vor-hit">
+          <button type="button" data-hypo="off" data-i18n="vor.hypoOff"></button>
+          <button type="button" data-hypo="right" data-i18n="vor.hypoRight"></button>
+          <button type="button" data-hypo="left" data-i18n="vor.hypoLeft"></button>
+        </div>
       </div>
     </div>
     <p class="vor-frame-note" data-i18n="vor.frameNote"></p>
@@ -95,11 +100,12 @@ const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
 
 const maneuverHost = workspace.querySelector<HTMLElement>('#vor-maneuvers')!;
 const extraHost = workspace.querySelector<HTMLElement>('#vor-extra')!;
-const maneuverButtons = MANEUVERS.map(
-  (item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`,
-).join('');
-maneuverHost.innerHTML = maneuverButtons;
-extraHost.innerHTML = maneuverButtons;
+maneuverHost.innerHTML = MANEUVERS.filter((item) => item.id.startsWith('yaw'))
+  .map((item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`)
+  .join('');
+extraHost.innerHTML = MANEUVERS.filter((item) => !item.id.startsWith('yaw'))
+  .map((item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`)
+  .join('');
 const viewHost = workspace.querySelector<HTMLElement>('#vor-views')!;
 viewHost.innerHTML = (['head', 'labyrinth', 'brainstem', 'eyes'] as const)
   .map((id) => `<button type="button" data-view="${id}" data-i18n="vor.view.${id}"></button>`)
@@ -226,7 +232,7 @@ function refreshLabels(): void {
 }
 
 function syncSheetControls(): void {
-  sheet.querySelectorAll<HTMLButtonElement>('[data-hypo]').forEach((button) => {
+  workspace.querySelectorAll<HTMLButtonElement>('[data-hypo]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.hypo === hypo ? 'true' : 'false');
   });
   const pause = sheet.querySelector<HTMLButtonElement>('[data-pause]');
@@ -402,6 +408,12 @@ const releaseManeuver = (event: PointerEvent) => {
 };
 toolbar.addEventListener('pointerup', releaseManeuver);
 toolbar.addEventListener('pointercancel', releaseManeuver);
+toolbar.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
+  if (!button || (button.dataset.hypo !== 'off' && button.dataset.hypo !== 'right' && button.dataset.hypo !== 'left')) return;
+  hypo = button.dataset.hypo;
+  syncSheetControls();
+});
 workspace.querySelector('#vor-more')?.addEventListener('click', () => {
   const tools = workspace.querySelector('#vor-tools');
   const more = workspace.querySelector('#vor-more');
@@ -770,6 +782,7 @@ function paintPathway(real = 0): void {
     flow: yawing ? (turn === 'right' ? 1 : -1) : Math.sign(deflection),
     rate: driven ? Math.max(0, Math.min(1, Math.abs(firing - baseline) / 70)) : stepping ? 0.75 : 0,
     insetSide: turn,
+    lang: getLabelLang(),
     captionMain: line.main,
     captionSub: line.sub ?? '',
     progress: stepping ? steps[Math.min(seqIndex, 8)].ms / 15 : yawing ? 1 : 0,
