@@ -1686,19 +1686,67 @@ body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .scale-hud,
 body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .modebar,
 body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .stage-caption { display: none !important; }
 
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs { background: transparent; pointer-events: none; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .stage {
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs {
+  position: relative;
+  inset: auto;
+  order: 4;
+  flex: none;
+  height: auto;
+  background: transparent;
+  pointer-events: none;
+}
+
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-pane { display: none !important; }
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-bar { margin-top: auto; pointer-events: auto; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-bar { margin-top: 0; pointer-events: auto; }
 
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar,
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar,
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .crumbs {
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar {
   left: 8px;
   right: 8px;
 }
 
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar { top: 8px; }
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar { bottom: 64px; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar {
+  position: relative;
+  top: auto;
+  order: 1;
+  flex: none;
+  margin: 8px 8px 0;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .view-slot {
+  position: relative;
+  inset: auto;
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px 0;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .crumbs {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  order: 3;
+  flex: none;
+  margin: 0 8px;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar {
+  position: relative;
+  bottom: auto;
+  order: 4;
+  flex: none;
+  margin: 8px 8px;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs { order: 5; }
+
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar button,
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar button { min-height: 44px; min-width: 44px; }
 
