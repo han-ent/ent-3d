@@ -302,6 +302,14 @@
   .vor-stage { min-width: 0; }
 }
 
+@media (min-width: 768px) and (max-width: 808px) and (orientation: portrait) {
+  .vor-body .topbar,
+  .vor-body .lang-btn {
+    position: relative;
+    z-index: 20;
+  }
+}
+
 @media (max-width: 800px) {
   .vor-workspace { position: absolute; inset: 0; }
   .vor-stage { position: absolute; inset: 0; }

@@ -312,6 +312,33 @@ describe('Ewald controls stay hittable', () => {
     await page.close();
   }, 60_000);
 
+  it('keeps the EN button above the stage from 768 to 808', async () => {
+    for (const [width, height] of [
+      [768, 1024],
+      [780, 1000],
+      [800, 600],
+      [808, 900],
+    ] as const) {
+      for (const open of [false, true]) {
+        const page = await pageAt(width, height);
+        if (!page) return;
+        if (open) await page.click('#vor-ewald-open');
+        const before = await page.evaluate(() => {
+          const button = document.querySelector('.lang-btn');
+          if (!(button instanceof HTMLElement)) return '';
+          const box = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit === button ? button.textContent?.trim() ?? '' : '';
+        });
+        expect(before, `${width}x${height} ewald ${open}`).not.toBe('');
+        await page.click('.lang-btn');
+        const after = await page.evaluate(() => document.querySelector('.lang-btn')?.textContent?.trim() ?? '');
+        expect(after, `${width}x${height} toggled`).not.toBe(before);
+        await page.close();
+      }
+    }
+  }, 60_000);
+
   it('can scroll the vHIT list into reach on a short window', async () => {
     for (const [width, height] of [
       [1366, 768],
