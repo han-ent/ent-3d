@@ -112,6 +112,10 @@ describe('CT panel chrome', () => {
     const credit = 'OpenEar ZETA · Sieber et al., Sci Data 2018 · CC BY 4.0';
     expect(en['ct.credit']).toBe(credit);
     expect(ko['ct.credit']).toBe(credit);
+    expect(ko['ct.anatomical.axial']).toBe('Axial');
+    expect(ko['ct.anatomical.coronal']).toBe('Coronal');
+    expect(ko['ct.anatomical.sagittal']).toBe('Sagittal');
+    expect(en['ct.anatomical.axial']).toBe(ko['ct.anatomical.axial']);
   });
 
   it('keeps a slice slider on each pane and a tablet grid under the navigation', () => {
@@ -125,6 +129,8 @@ describe('CT panel chrome', () => {
     expect(css).toContain('body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-bar { margin-top: auto; pointer-events: auto; }');
     expect(css).toContain('inset: 0 0 60px 0');
     expect(css).toContain('grid-row: 1 / span 3');
+    expect(css).toContain('body.is-tablet-portrait:not(.is-pacs) .view-slot');
+    expect(css).toContain('margin: 8px 0;');
     expect(css).toContain('.pacs-slider {\n  position: absolute;');
     expect(css).toMatch(/\.pacs-slider \{[\s\S]*?height:\s*44px/);
   });

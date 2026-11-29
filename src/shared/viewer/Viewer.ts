@@ -22,6 +22,7 @@ import {
   orbitAbout,
   stopDistanceMm,
   viewOffsetFor,
+  visibleRectFits,
   zoomAboutAnchor,
   zoomStructureSize,
   type VisibleRect,
@@ -493,8 +494,9 @@ export class EntViewer {
 
   /** Screen position of the orbit target, in canvas pixels. */
   targetOnScreen(): { x: number; y: number; visible: boolean } {
-    const width = Math.max(this.canvas.clientWidth, 1);
-    const height = Math.max(this.canvas.clientHeight, 1);
+    const pixels = this.viewPixels();
+    const width = Math.max(pixels.width, this.canvas.clientWidth, 1);
+    const height = Math.max(pixels.height, this.canvas.clientHeight, 1);
     this.ndc.copy(this.controls.target).project(this.camera);
     const x = (this.ndc.x * 0.5 + 0.5) * width;
     const y = (-this.ndc.y * 0.5 + 0.5) * height;
@@ -1174,14 +1176,19 @@ export class EntViewer {
     this.poseQuat.copy(this.camera.quaternion);
   }
 
-  private resize(): void {
+  private viewPixels(): { width: number; height: number } {
     const parent = this.canvas.parentElement ?? this.canvas;
-    const width = parent.clientWidth;
-    const height = parent.clientHeight;
+    return { width: parent.clientWidth, height: parent.clientHeight };
+  }
+
+  private resize(): void {
+    const { width, height } = this.viewPixels();
     if (width < 2 || height < 2) return;
+    this.canvas.style.width = '100%';
+    this.canvas.style.height = '100%';
     this.camera.aspect = width / height;
     this.applyViewOffset();
-    if (!this.visibleRect) this.camera.updateProjectionMatrix();
+    this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
     const resolution = this.hullMaterial?.uniforms.uResolution.value as THREE.Vector2 | undefined;
     if (resolution) resolution.set(this.renderer.domElement.width, this.renderer.domElement.height);
@@ -1969,8 +1976,9 @@ export class EntViewer {
 
   private projectStudyLabels(now: number): void {
     if (!this.studyLayer) return;
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
+    const pixels = this.viewPixels();
+    const width = pixels.width > 1 ? pixels.width : this.canvas.clientWidth;
+    const height = pixels.height > 1 ? pixels.height : this.canvas.clientHeight;
     const due = this.labelPlanAt === 0 || now - this.labelPlanAt > 100;
     if (!this.interacting && due) {
       this.labelPlanAt = now;
@@ -2351,13 +2359,13 @@ export class EntViewer {
   }
 
   private applyViewOffset(): void {
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
-    if (!this.visibleRect || width < 2 || height < 2) {
+    const { width, height } = this.viewPixels();
+    if (!visibleRectFits(width, height, this.visibleRect)) {
+      if (this.visibleRect && width >= 2 && height >= 2) this.visibleRect = null;
       this.camera.clearViewOffset();
       return;
     }
-    const offset = viewOffsetFor(width, height, this.visibleRect);
+    const offset = viewOffsetFor(width, height, this.visibleRect!);
     this.camera.setViewOffset(offset.fullWidth, offset.fullHeight, offset.x, offset.y, offset.width, offset.height);
   }
 

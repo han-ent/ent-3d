@@ -1702,6 +1702,47 @@ body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar { bottom: 64px; }
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar button,
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar button { min-height: 44px; min-width: 44px; }
 
+body.is-tablet-portrait:not(.is-pacs) .stage {
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .labelbar {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  order: 1;
+  flex: none;
+  margin: 8px 8px 0;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .labelbar button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .view-slot {
+  position: relative;
+  inset: auto;
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px 0;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .modebar {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  order: 3;
+  flex: none;
+  margin: 0 8px 8px;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .modebar button { min-height: 44px; }
+
 @media (max-width: 767px) and (orientation: portrait),
        (max-width: 959px) and (orientation: landscape),
        (max-height: 500px) and (max-width: 959px) {

@@ -13,6 +13,7 @@ import {
   orbitAbout,
   stopDistanceMm,
   viewOffsetFor,
+  visibleRectFits,
   viewTangent,
   visibleFovDeg,
   zoomAboutAnchor,
@@ -227,6 +228,14 @@ describe('visible-area fit', () => {
     const y = (-projected.y * 0.5 + 0.5) * height;
     expect(x).toBeCloseTo(visible.x + visible.width / 2, 0);
     expect(y).toBeCloseTo(visible.y + visible.height / 2, 0);
+  });
+
+  it('rejects a full-window rectangle once the 3D cell is smaller than that window', () => {
+    const cell = { width: 400, height: 280 };
+    const windowRect = { x: 8, y: 64, width: 900, height: 700 };
+    expect(visibleRectFits(cell.width, cell.height, windowRect)).toBe(false);
+    expect(visibleRectFits(cell.width, cell.height, { x: 0, y: 0, width: 400, height: 280 })).toBe(true);
+    expect(visibleRectFits(0, 0, windowRect)).toBe(false);
   });
 
   it('steps back when the sheet covers part of the canvas', () => {
