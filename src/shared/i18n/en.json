@@ -220,5 +220,20 @@
   "vor.sequenceSource": "The station times are a teaching sketch, unverified. The whole VOR latency is the usual 7–15 ms range, not a copied table. Canal planes: Della Santina et al., JARO 2005.",
   "vor.schematic": "Schematic 3D",
   "vor.planeIn3d": "Pitch, roll, LARP and RALP play in the schematic 3D view.",
-  "vor.planeIn3dKo": "숙임, 돌림, LARP, RALP는 모식 3D에서 움직입니다."
+  "vor.planeIn3dKo": "숙임, 돌림, LARP, RALP는 모식 3D에서 움직입니다.",
+  "vor.ewaldTitle": "Ewald and vHIT",
+  "vor.patientLeft": "Patient left",
+  "vor.patientRight": "Patient right",
+  "vor.cutoff": "Inhibitory cutoff",
+  "vor.institution": "Varies by lab",
+  "vor.legendFast": "Nystagmus is named by the fast phase.",
+  "vor.legendSide": "Left and right are the patient's.",
+  "vor.legendTorsion": "Torsion follows the upper pole of the eye.",
+  "vor.vhitGain": "vHIT gain",
+  "vor.abnormal": "Below cutoff",
+  "vor.bvp": "Bilateral pattern",
+  "vor.nystagmus": "Fast phase",
+  "vor.covert": "Covert saccade",
+  "vor.overt": "Overt saccade",
+  "vor.popClose": "Close"
 }

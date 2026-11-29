@@ -52,6 +52,22 @@ export function mountBoard(host: HTMLElement): void {
       <p class="vor-seq-scale"><span>0 ms</span><span data-i18n="vor.sequenceLatency">7–15 ms</span></p>
       <div class="vor-seq-steps" data-seq-steps></div>
     </div>
+    <aside id="vor-pop" class="vor-pop" hidden>
+      <p class="vor-pop-en"></p>
+      <p class="vor-pop-ko"></p>
+      <button type="button" id="vor-pop-close" data-i18n="vor.popClose"></button>
+    </aside>
+    <section id="vor-ewald" class="vor-ewald">
+      <h3 data-i18n="vor.ewaldTitle"></h3>
+      <p class="vor-legend"><span data-i18n="vor.legendFast"></span> <span data-i18n="vor.legendSide"></span> <span data-i18n="vor.legendTorsion"></span></p>
+      <label class="vor-accel"><span data-i18n="vor.patientLeft"></span><input id="vor-accel" type="range" min="-400" max="400" step="10" value="0"><span data-i18n="vor.patientRight"></span></label>
+      <label class="vor-cutoff"><span data-i18n="vor.cutoff"></span><input id="vor-cutoff" type="range" min="20" max="150" step="5" value="60"><span class="vor-grade-c" data-i18n="vor.institution"></span></label>
+      <div class="vor-bars" aria-hidden="true">
+        <span>R</span><div class="vor-bar"><div id="vor-bar-r"></div></div>
+        <span>L</span><div class="vor-bar"><div id="vor-bar-l"></div></div>
+      </div>
+      <p id="vor-vhit" class="vor-vhit"></p>
+    </section>
   `;
 }
 

@@ -220,5 +220,20 @@
   "vor.sequenceSource": "구간 시각은 학습용 스케치이며 미검증입니다. 전정안반사 전체 잠복기는 흔히 말하는 7–15 ms 범위이고, 표에서 옮기지 않았습니다. 반고리관 평면은 Della Santina 등, JARO 2005.",
   "vor.schematic": "모식 3D",
   "vor.planeIn3d": "Pitch, roll, LARP and RALP play in the schematic 3D view.",
-  "vor.planeIn3dKo": "숙임, 돌림, LARP, RALP는 모식 3D에서 움직입니다."
+  "vor.planeIn3dKo": "숙임, 돌림, LARP, RALP는 모식 3D에서 움직입니다.",
+  "vor.ewaldTitle": "에발트 · vHIT",
+  "vor.patientLeft": "환자 왼쪽",
+  "vor.patientRight": "환자 오른쪽",
+  "vor.cutoff": "억제 포화",
+  "vor.institution": "기관마다 다름",
+  "vor.legendFast": "안진은 빠른 성분의 방향으로 부릅니다.",
+  "vor.legendSide": "좌·우는 환자 기준입니다.",
+  "vor.legendTorsion": "회선은 눈의 상극 방향입니다.",
+  "vor.vhitGain": "vHIT 이득",
+  "vor.abnormal": "기준 미만",
+  "vor.bvp": "양측 저하 패턴",
+  "vor.nystagmus": "빠른 성분",
+  "vor.covert": "은폐 단속운동",
+  "vor.overt": "외현 단속운동",
+  "vor.popClose": "닫기"
 }

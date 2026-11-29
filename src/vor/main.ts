@@ -11,6 +11,9 @@ import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
 import { hitStation } from './hit';
+import { vhitCall, vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
+import tableText from './content/dizziness-tests.csv?raw';
+import { horizontalSlowPhase, nystagmusSide } from './convention';
 import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
@@ -183,9 +186,12 @@ function canalScale(): Record<string, number> {
   return scale;
 }
 
+let headAccel = 0;
+
 function omegaNow(): Vec3 {
   const drag = headDrag;
   if (drag) return drag;
+  if (Math.abs(headAccel) > 1 && !maneuver) return [0, 0, -headAccel];
   if (maneuver) {
     const axis = axisFor(maneuver);
     const speedDeg = velocity();
@@ -264,6 +270,7 @@ function refreshSheet(): void {
   );
   syncSheetControls();
   renderMeters(sheet, bundle, state, selected, t);
+  paintPopover();
 }
 
 function paintChrome(): void {
@@ -432,7 +439,21 @@ workspace.querySelector('#vor-more')?.addEventListener('click', () => {
 });
 yawInput.addEventListener('input', () => {
   maneuver = null;
+  headAccel = 0;
   paintChrome();
+});
+document.querySelector<HTMLInputElement>('#vor-accel')?.addEventListener('input', (event) => {
+  headAccel = Number((event.target as HTMLInputElement).value) || 0;
+  maneuver = null;
+});
+document.querySelector<HTMLInputElement>('#vor-cutoff')?.addEventListener('input', (event) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  if (bundle && Number.isFinite(value)) bundle.params.inhibitorySaturationDegPerSec.value = value;
+});
+document.querySelector('#vor-pop-close')?.addEventListener('click', () => {
+  selected = null;
+  paintPopover();
+  refreshSheet();
 });
 workspace.querySelector('#vor-sequence')?.addEventListener('click', () => {
   if (seqPlaying) {
@@ -693,6 +714,7 @@ function frame(now: number): void {
     view.render(now);
     renderMeters(sheet, bundle, state, selected, t);
     paintPathway(real);
+    paintEwald();
     paintGain();
     drawSpark();
     drawDev();
@@ -840,6 +862,52 @@ function paintPathway(real = 0): void {
     activeNodes: yawing || stepping ? tonesForDisplay(activeTones(steps, revealed), broken, turn) : new Map(),
     turn,
   });
+}
+
+const dizzinessRows = parseDizzinessTable(tableText);
+const vhitNumbers = vhitCutoffs(dizzinessRows);
+
+function paintPopover(): void {
+  const pop = document.querySelector<HTMLElement>('#vor-pop');
+  if (!pop || !bundle) return;
+  const node = selected ? bundle.graph.nodes.find((item) => item.id === selected) : undefined;
+  pop.hidden = !node;
+  const en = pop.querySelector('.vor-pop-en');
+  const ko = pop.querySelector('.vor-pop-ko');
+  if (en) en.textContent = node?.nameEn ?? '';
+  if (ko) ko.textContent = node?.nameKo ?? '';
+}
+
+function paintEwald(): void {
+  if (!state) return;
+  const ceiling = Math.max(baseline * 4, 1);
+  const rightBar = document.querySelector<HTMLElement>('#vor-bar-r');
+  const leftBar = document.querySelector<HTMLElement>('#vor-bar-l');
+  if (rightBar) rightBar.style.width = `${Math.min(100, ((state.firing.rhc ?? 0) / ceiling) * 100)}%`;
+  if (leftBar) leftBar.style.width = `${Math.min(100, ((state.firing.lhc ?? 0) / ceiling) * 100)}%`;
+  const omega = omegaNow();
+  const head = Math.hypot(omega[0], omega[1], omega[2]);
+  const slot = document.querySelector<HTMLElement>('#vor-vhit');
+  if (!slot) return;
+  const parts: string[] = [];
+  if (head >= 30) {
+    const gain = -dot3(state.slowOmega.right, omega) / (head * head);
+    const call = vhitCall(gain, null, vhitNumbers);
+    parts.push(`${t('vor.vhitGain')} ${gain.toFixed(2)}`);
+    if (call.low) parts.push(t('vor.abnormal'));
+    if (call.bvp) parts.push(t('vor.bvp'));
+  }
+  const slow = horizontalSlowPhase(state.slowOmega.right[2]);
+  if (slow !== 'none') {
+    const fast = nystagmusSide(slow);
+    parts.push(`${t('vor.nystagmus')} ${fast === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
+  }
+  const timing = saccadeTiming(state.catchUp.right || state.catchUp.left, head);
+  if (timing === 'covert') parts.push(t('vor.covert'));
+  if (timing === 'overt') parts.push(t('vor.overt'));
+  if (vhitNumbers.numbersAreGradeC) parts.push(t('vor.institution'));
+  slot.textContent = parts.join(' · ');
+  board.classList.toggle('is-catch', state.catchUp.right || state.catchUp.left);
 }
 
 function speedText(value: number): string {
