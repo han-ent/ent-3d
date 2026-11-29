@@ -211,5 +211,12 @@
   "vor.showInhibition": "억제 포함",
   "vor.more": "더보기",
   "vor.gainRaw": "자발안진 포함(보정 전)",
-  "vor.gainCorrected": "보정 후"
+  "vor.gainCorrected": "보정 후",
+  "vor.sequencePlay": "순서 재생",
+  "vor.sequencePause": "순서 멈춤",
+  "vor.sequenceIdle": "Turn the head to the right, or play the order.",
+  "vor.sequenceIdleKo": "머리를 오른쪽으로 돌리거나, 순서를 재생하세요.",
+  "vor.sequenceLatency": "7–15 ms",
+  "vor.sequenceSource": "구간 시각은 학습용 스케치이며 미검증입니다. 전정안반사 전체 잠복기는 흔히 말하는 7–15 ms 범위이고, 표에서 옮기지 않았습니다. 반고리관 평면은 Della Santina 등, JARO 2005.",
+  "vor.schematic": "모식 3D"
 }

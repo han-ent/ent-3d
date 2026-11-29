@@ -9,6 +9,8 @@ import { headerLinks, renderHeader } from '../shared/ui/chrome';
 import { createState, driveOrder, modelNumbers, step, type VorState } from './engine';
 import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
+import { activeTones, mountBoard, paintBoard } from './board';
+import { brokenIds, sequenceCaption, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
 import type { CanalFile, GraphFile, LayoutFile, ParamsFile, Vec3, VorBundle } from './types';
@@ -36,9 +38,16 @@ workspace.innerHTML = `
         .map((link) => `<a href="${link.href}" data-i18n="${link.key}"${link.id === 'vor' ? ' class="is-active"' : ''}></a>`)
         .join('')}
     </nav>
+    <div class="vor-board" id="vor-board"></div>
     <div class="vor-toolbar" id="vor-toolbar">
       <div class="vor-bar">
         <div class="vor-scroll" id="vor-maneuvers"></div>
+        <label class="vor-yaw-ctl">
+          <span data-i18n="vor.yawLeft"></span>
+          <input type="range" id="vor-yaw" min="-150" max="150" step="5" value="0">
+          <span data-i18n="vor.yawRight"></span>
+        </label>
+        <button type="button" id="vor-sequence" data-i18n="vor.sequencePlay" aria-pressed="false"></button>
         <button type="button" id="vor-more" class="vor-more" data-i18n="vor.more" aria-expanded="false"></button>
       </div>
       <div class="vor-scroll" id="vor-tools">
@@ -48,6 +57,7 @@ workspace.innerHTML = `
         <div class="vor-inline" id="vor-drag"></div>
         <button type="button" id="vor-reset" data-i18n="vor.resetHead"></button>
         <button type="button" id="vor-inhibition" data-i18n="vor.showInhibition" aria-pressed="false"></button>
+        <button type="button" id="vor-schematic" data-i18n="vor.schematic" aria-pressed="false"></button>
       </div>
     </div>
     <p class="vor-frame-note" data-i18n="vor.frameNote"></p>
@@ -68,6 +78,9 @@ const status = workspace.querySelector<HTMLElement>('#vor-status')!;
 const spark = workspace.querySelector<HTMLCanvasElement>('#vor-spark')!;
 const dev = workspace.querySelector<HTMLElement>('#vor-dev')!;
 const velocityInput = workspace.querySelector<HTMLInputElement>('#vor-velocity')!;
+const yawInput = workspace.querySelector<HTMLInputElement>('#vor-yaw')!;
+const board = workspace.querySelector<HTMLElement>('#vor-board')!;
+mountBoard(board);
 
 const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
   { id: 'yaw-left', key: 'vor.yawLeft', axis: [0, 0, 1] },
@@ -86,9 +99,7 @@ const maneuverButtons = MANEUVERS.map(
   (item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`,
 ).join('');
 maneuverHost.innerHTML = maneuverButtons;
-extraHost.innerHTML = MANEUVERS.slice(4)
-  .map((item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`)
-  .join('');
+extraHost.innerHTML = maneuverButtons;
 const viewHost = workspace.querySelector<HTMLElement>('#vor-views')!;
 viewHost.innerHTML = (['head', 'labyrinth', 'brainstem', 'eyes'] as const)
   .map((id) => `<button type="button" data-view="${id}" data-i18n="vor.view.${id}"></button>`)
@@ -120,6 +131,12 @@ let layoutTarget = 0;
 let maneuver: string | null = SHOT && (DEMO === 'yaw-right' || DEMO === 'eyes') ? 'yaw-right' : null;
 let includeInhibition = false;
 let headDrag: Vec3 | null = null;
+let seqPlaying = false;
+let seqIndex = 0;
+let seqAcc = 0;
+let seqPinned = false;
+let seqTurn: TurnWay = 'right';
+let schematic = false;
 const history: { rhc: number; lhc: number; eye: number }[] = [];
 
 const pointers = new Map<number, { x: number; y: number }>();
@@ -162,10 +179,14 @@ function canalScale(): Record<string, number> {
 function omegaNow(): Vec3 {
   const drag = headDrag;
   if (drag) return drag;
-  if (!maneuver) return [0, 0, 0];
-  const axis = axisFor(maneuver);
-  const speedDeg = velocity();
-  return [axis[0] * speedDeg, axis[1] * speedDeg, axis[2] * speedDeg];
+  if (maneuver) {
+    const axis = axisFor(maneuver);
+    const speedDeg = velocity();
+    return [axis[0] * speedDeg, axis[1] * speedDeg, axis[2] * speedDeg];
+  }
+  const yaw = Number(yawInput.value) || 0;
+  if (Math.abs(yaw) > 1) return [0, 0, -yaw];
+  return [0, 0, 0];
 }
 
 function headMoving(): boolean {
@@ -253,6 +274,13 @@ function paintChrome(): void {
   });
   const inhibition = workspace.querySelector<HTMLButtonElement>('#vor-inhibition');
   if (inhibition) inhibition.setAttribute('aria-pressed', includeInhibition ? 'true' : 'false');
+  const sequenceBtn = workspace.querySelector<HTMLButtonElement>('#vor-sequence');
+  if (sequenceBtn) {
+    sequenceBtn.dataset.i18n = seqPlaying ? 'vor.sequencePause' : 'vor.sequencePlay';
+    sequenceBtn.textContent = t(sequenceBtn.dataset.i18n);
+    sequenceBtn.setAttribute('aria-pressed', seqPlaying ? 'true' : 'false');
+  }
+  document.body.classList.toggle('is-schematic', schematic);
   refreshLabels();
   refreshSheet();
 }
@@ -380,6 +408,82 @@ workspace.querySelector('#vor-more')?.addEventListener('click', () => {
   if (!tools || !more) return;
   const open = tools.classList.toggle('is-open');
   more.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+yawInput.addEventListener('input', () => {
+  maneuver = null;
+  paintChrome();
+});
+workspace.querySelector('#vor-sequence')?.addEventListener('click', () => {
+  if (seqPlaying) {
+    seqPlaying = false;
+  } else {
+    if (seqIndex >= 8) seqIndex = 0;
+    seqPinned = false;
+    seqPlaying = true;
+    seqAcc = 0;
+  }
+  paintChrome();
+});
+workspace.querySelector('#vor-schematic')?.addEventListener('click', () => {
+  schematic = !schematic;
+  paintChrome();
+});
+board.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
+  if (!button) return;
+  seqIndex = Math.max(0, Number(button.dataset.step) - 1);
+  seqPlaying = false;
+  seqPinned = true;
+  paintChrome();
+});
+let boardPointer: { x: number; y: number; yaw: number; moved: boolean } | null = null;
+board.addEventListener('pointerdown', (event) => {
+  if ((event.target as HTMLElement).closest('button')) return;
+  boardPointer = { x: event.clientX, y: event.clientY, yaw: Number(yawInput.value) || 0, moved: false };
+  board.setPointerCapture(event.pointerId);
+});
+board.addEventListener('pointermove', (event) => {
+  if (!boardPointer) return;
+  const dx = event.clientX - boardPointer.x;
+  if (Math.abs(dx) < 8) return;
+  boardPointer.moved = true;
+  maneuver = null;
+  seqPinned = false;
+  const next = Math.max(-150, Math.min(150, boardPointer.yaw - dx * 0.7));
+  yawInput.value = String(Math.round(next / 5) * 5);
+});
+board.addEventListener('pointerup', (event) => {
+  const drag = boardPointer;
+  boardPointer = null;
+  if (!drag || drag.moved) return;
+  const svg = board.querySelector('svg');
+  if (!svg) return;
+  const point = svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const matrix = svg.getScreenCTM();
+  if (!matrix) return;
+  const at = point.matrixTransform(matrix.inverse());
+  let bestId = '';
+  let bestDist = 28;
+  board.querySelectorAll<SVGElement>('[data-spot]').forEach((spot) => {
+    const circle = spot.querySelector('circle');
+    if (!circle) return;
+    const dx = at.x - Number(circle.getAttribute('cx'));
+    const dy = at.y - Number(circle.getAttribute('cy'));
+    const dist = Math.hypot(dx, dy);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestId = spot.dataset.spot ?? '';
+    }
+  });
+  if (bestId) {
+    selected = bestId;
+    refreshSheet();
+  }
+});
+board.addEventListener('pointercancel', () => {
+  boardPointer = null;
 });
 
 viewHost.addEventListener('click', (event) => {
@@ -541,6 +645,7 @@ function frame(now: number): void {
     view.applyState(state, selected ? new Set(connected()) : null, baseline);
     view.render(now);
     renderMeters(sheet, bundle, state, selected, t);
+    paintPathway(real);
     paintGain();
     drawSpark();
     drawDev();
@@ -579,6 +684,23 @@ async function boot(): Promise<void> {
       view.flyTo(ORBIT_VIEWS.eyes, false);
       velocityInput.value = '50';
     }
+    if (SHOT && DEMO === 'sequence') {
+      const moment = Math.min(3, Math.max(1, Number(query.get('moment') || 1)));
+      seqPinned = true;
+      seqIndex = [0, 5, 8][moment - 1];
+      seqTurn = 'right';
+      maneuver = 'yaw-right';
+      velocityInput.value = '80';
+      yawInput.value = '80';
+      paused = true;
+      const frames = [4, 8, 12][moment - 1];
+      const omega: Vec3 = [0, 0, -80];
+      for (let i = 0; i < frames; i += 1) {
+        step(bundle, state, { omegaReidDeg: omega, dt: 1 / 60 }, order);
+        view.applyHead(omega, 1 / 60);
+        pushHistory();
+      }
+    }
     if (SHOT && (DEMO === 'yaw-right' || DEMO === 'eyes')) {
       const omega: Vec3 = [0, 0, DEMO === 'eyes' ? -50 : -80];
       for (let i = 0; i < 14; i += 1) {
@@ -596,6 +718,65 @@ async function boot(): Promise<void> {
 }
 
 void boot();
+
+function pathwayTurn(): TurnWay {
+  const z = omegaNow()[2];
+  if (z < -8) seqTurn = 'right';
+  else if (z > 8) seqTurn = 'left';
+  return seqTurn;
+}
+
+function paintPathway(real = 0): void {
+  if (!state) return;
+  const stageBox = canvas.getBoundingClientRect();
+  const toolbarBox = toolbar.getBoundingClientRect();
+  const sheetBox = sheet.getBoundingClientRect();
+  const sheetCovers = sheetBox.top < stageBox.bottom - 8 && sheetBox.bottom > stageBox.bottom - 8 && sheetBox.left < stageBox.right - 8;
+  board.style.top = `${Math.max(0, toolbarBox.bottom - stageBox.top)}px`;
+  board.style.bottom = sheetCovers ? `${Math.max(0, stageBox.bottom - sheetBox.top)}px` : '0px';
+  if (seqPlaying && !seqPinned) {
+    seqAcc += real;
+    if (seqAcc >= 0.7 / Math.max(speed, 0.2)) {
+      seqAcc = 0;
+      if (seqIndex >= 8) seqPlaying = false;
+      else seqIndex += 1;
+    }
+  }
+  const turn = pathwayTurn();
+  const steps = yawSequence(turn);
+  const yawing = Math.abs(omegaNow()[2]) > 8 && Math.abs(omegaNow()[2]) >= Math.abs(omegaNow()[0]) && Math.abs(omegaNow()[2]) >= Math.abs(omegaNow()[1]);
+  const stepping = seqPlaying || seqPinned;
+  const revealed = stepping ? seqIndex + 1 : 9;
+  const current = stepping ? seqIndex + 1 : 0;
+  const lang = getLabelLang();
+  const step = steps[Math.max(0, (stepping ? seqIndex : 8))];
+  const line = yawing || stepping ? sequenceCaption(step, lang) : { main: t('vor.sequenceIdle'), sub: lang.en && lang.ko ? t('vor.sequenceIdleKo') : undefined };
+  if (!lang.ko && !stepping && !yawing) line.sub = undefined;
+  if (!lang.en && !stepping && !yawing) {
+    line.main = t('vor.sequenceIdleKo');
+    line.sub = undefined;
+  }
+  const canal = turn === 'right' ? 'rhc' : 'lhc';
+  const deflection = state.deflection[canal] ?? 0;
+  const firing = state.firing[canal] ?? baseline;
+  const driven = Math.abs(firing - baseline) > 4;
+  paintBoard(board, {
+    steps,
+    revealed,
+    current,
+    broken: new Set(brokenIds(hypo)),
+    gazePx: state.eyePos.right[2] * 1.5,
+    cupulaDeg: Math.abs(deflection) < 4 && yawing ? (turn === 'right' ? 16 : -16) : deflection * 0.45,
+    flow: yawing ? (turn === 'right' ? 1 : -1) : Math.sign(deflection),
+    rate: driven ? Math.max(0, Math.min(1, Math.abs(firing - baseline) / 70)) : stepping ? 0.75 : 0,
+    insetSide: turn,
+    captionMain: line.main,
+    captionSub: line.sub ?? '',
+    progress: stepping ? steps[Math.min(seqIndex, 8)].ms / 15 : yawing ? 1 : 0,
+    activeNodes: yawing || stepping ? activeTones(steps, revealed) : new Map(),
+    turn,
+  });
+}
 
 function speedText(value: number): string {
   return `${Number(value.toFixed(2))}×`;

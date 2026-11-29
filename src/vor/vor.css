@@ -360,9 +360,81 @@
   .vor-label-sub { font-size: 12px; }
 }
 
+.vor-board {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.vor-board-svg { flex: 1; width: 100%; min-height: 0; }
+
+.vor-seq {
+  flex: none;
+  padding: 8px 12px 10px;
+  background: rgba(247, 245, 240, 0.96);
+  border-top: 1px solid var(--line);
+}
+
+.vor-seq-main { display: block; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.vor-seq-sub { display: block; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.vor-seq-sub[hidden] { display: none; }
+
+.vor-seq-track { height: 8px; margin-top: 6px; background: var(--line); }
+.vor-seq-fill { height: 100%; width: 0; background: var(--accent); }
+.vor-seq-scale { display: flex; justify-content: space-between; margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
+
+.vor-seq-steps { display: flex; gap: 4px; overflow-x: auto; }
+.vor-seq-steps button {
+  min-width: 44px;
+  min-height: 44px;
+  flex: none;
+}
+.vor-seq-steps button.is-on { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+.vor-yaw-ctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 160px;
+  flex: 1;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 0 8px;
+}
+.vor-yaw-ctl span { font-size: 12px; white-space: nowrap; }
+.vor-yaw-ctl input { flex: 1; min-height: 44px; min-width: 72px; }
+
+.vor-spot.is-warm { fill: #c4562a; stroke: #8c2f1b; }
+.vor-spot.is-cool { fill: #3d6f8c; stroke: #24485c; }
+.vor-spot.is-now { stroke: #222; stroke-width: 3; }
+.vor-spot.is-broken { stroke-dasharray: 3 2; fill: #efe8dc; }
+.vor-muscle.is-warm { stroke: #c4562a; stroke-width: 12; }
+.vor-muscle.is-cool { stroke: #3d6f8c; }
+.vor-badge { font-size: 14px; font-weight: 700; fill: #222; pointer-events: none; }
+.vor-badge.is-on { fill: #fff; }
+.vor-pulse { fill: #c4562a; opacity: 0; }
+.vor-pulse.is-on { opacity: 0.9; animation: vor-spike 0.7s linear infinite; }
+.vor-pulse.is-cool { fill: #3d6f8c; }
+.vor-link.is-quiet { opacity: 0.18; }
+.vor-link.is-broken { stroke-dasharray: 7 6; }
+@keyframes vor-spike { 50% { opacity: 0.2; } }
+
+body.is-schematic .vor-board { display: none; }
+body:not(.is-schematic) .vor-gl,
+body:not(.is-schematic) .vor-labels,
+body:not(.is-schematic) .vor-spark,
+body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
+
 @media (max-width: 520px) {
   .vor-more { display: inline-flex; flex: none; }
-  #vor-maneuvers button:nth-child(n + 5) { display: none; }
+  #vor-maneuvers { display: none; }
   #vor-tools { display: none; }
   #vor-tools.is-open {
     display: flex;

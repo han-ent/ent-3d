@@ -211,5 +211,12 @@
   "vor.showInhibition": "Show inhibition",
   "vor.more": "More",
   "vor.gainRaw": "Includes spontaneous nystagmus (before correction)",
-  "vor.gainCorrected": "Corrected"
+  "vor.gainCorrected": "Corrected",
+  "vor.sequencePlay": "Play order",
+  "vor.sequencePause": "Pause order",
+  "vor.sequenceIdle": "Turn the head to the right, or play the order.",
+  "vor.sequenceIdleKo": "머리를 오른쪽으로 돌리거나, 순서를 재생하세요.",
+  "vor.sequenceLatency": "7–15 ms",
+  "vor.sequenceSource": "The station times are a teaching sketch, unverified. The whole VOR latency is the usual 7–15 ms range, not a copied table. Canal planes: Della Santina et al., JARO 2005.",
+  "vor.schematic": "Schematic 3D"
 }

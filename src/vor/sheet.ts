@@ -108,6 +108,7 @@ export function renderMeters(host: HTMLElement, bundle: VorBundle, state: VorSta
 
 function controlsHtml(): string {
   return `
+    <p class="vor-note" data-i18n="vor.sequenceSource"></p>
     <div class="vor-sheet-controls">
       <fieldset>
         <legend data-i18n="vor.hypo"></legend>
