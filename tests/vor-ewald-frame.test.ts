@@ -7,7 +7,7 @@ import { boxesOverlap, ewaldFrame, type FrameBox } from '../src/vor/ewald-frame'
 describe('Ewald frame', () => {
   it('shares a side column on tablet and desktop so the diagram stays clear', () => {
     const cases: { width: number; height: number }[] = [
-      { width: 768, height: 1024 },
+      { width: 810, height: 1024 },
       { width: 820, height: 1180 },
       { width: 960, height: 800 },
       { width: 1000, height: 800 },
@@ -37,6 +37,21 @@ describe('Ewald frame', () => {
     }
   });
 
+  it('keeps a 768–809px overlay below the stations and the caption', () => {
+    const frame = ewaldFrame({
+      viewportWidth: 768,
+      viewportHeight: 1024,
+      toolbarBottom: 110,
+      diagramRight: 768,
+      sheet: { left: 0, top: 814, width: 768, height: 210 },
+      avoidBelow: 701,
+    });
+    expect(frame.mode).toBe('fixed');
+    expect(frame.hideSheet).toBe(true);
+    expect(frame.top).toBeGreaterThanOrEqual(709);
+    expect(frame.top + frame.maxHeight).toBeLessThanOrEqual(1024);
+  });
+
   it('keeps the phone panel below the toolbar and hides the sheet', () => {
     for (const [width, height] of [
       [375, 667],
@@ -61,7 +76,7 @@ describe('Ewald frame', () => {
 
   it('scopes the sheet hide rule to phones in the stylesheet', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../src/vor/vor.css'), 'utf8');
-    const phone = css.indexOf('@media (max-width: 767px)');
+    const phone = css.indexOf('@media (max-width: 809px)');
     const rule = css.indexOf('body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }');
     expect(phone).toBeGreaterThan(-1);
     expect(rule).toBeGreaterThan(phone);

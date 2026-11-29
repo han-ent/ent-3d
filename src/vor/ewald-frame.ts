@@ -12,9 +12,9 @@ export type EwaldFrame = {
   hideSheet: boolean;
 };
 
-/** Tablets and desktops share a side column. Phones and short landscape stay overlaid. */
+/** Wide windows share a side column. 768–809px keep the phone overlay so the toolbar stays tappable. */
 export function ewaldSharesColumn(viewportWidth: number, viewportHeight: number): boolean {
-  return viewportWidth >= 768 && viewportHeight >= 600;
+  return viewportWidth >= 810 && viewportHeight >= 600;
 }
 
 /** Where the open Ewald panel sits. A shared column leaves the diagram and the description clear. */
@@ -24,6 +24,8 @@ export function ewaldFrame(input: {
   toolbarBottom: number;
   diagramRight: number;
   sheet: FrameBox;
+  /** Bottom of the stations and the caption. The narrow-tablet overlay starts below this. */
+  avoidBelow?: number;
 }): EwaldFrame {
   if (ewaldSharesColumn(input.viewportWidth, input.viewportHeight)) {
     return { mode: 'flow', left: 0, top: 0, width: 0, height: 0, maxHeight: 0, hideSheet: false };
@@ -42,6 +44,18 @@ export function ewaldFrame(input: {
       width: Math.max(120, input.viewportWidth - left - 8),
       height: 0,
       maxHeight: Math.max(160, input.viewportHeight - top - 8),
+      hideSheet: true,
+    };
+  }
+  if (input.viewportWidth >= 521 && input.viewportWidth < 810) {
+    const below = Math.max(top, (input.avoidBelow ?? 0) + 8);
+    return {
+      mode: 'fixed',
+      left: 8,
+      top: below,
+      width: Math.max(120, input.viewportWidth - 16),
+      height: 0,
+      maxHeight: Math.max(120, input.viewportHeight - below - 8),
       hideSheet: true,
     };
   }

@@ -264,4 +264,73 @@ describe('Ewald controls stay hittable', () => {
       await page.close();
     }
   }, 60_000);
+
+  it('keeps the toolbar tappable and can close Ewald below 810px', async () => {
+    for (const [width, height] of [
+      [768, 1024],
+      [800, 600],
+      [809, 900],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      await page.click('#vor-ewald-open');
+      const missed = await page.evaluate(() => {
+        return ['#vor-sequence', '#vor-ewald-open', '#vor-more'].filter((selector) => {
+          const el = document.querySelector(selector);
+          if (!(el instanceof HTMLElement)) return true;
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit !== el && !el.contains(hit);
+        });
+      });
+      expect(missed, `${width}x${height}`).toEqual([]);
+      await page.click('#vor-ewald-open');
+      const open = await page.evaluate(() => document.body.classList.contains('is-ewald'));
+      expect(open, `${width}x${height} closed`).toBe(false);
+      await page.close();
+    }
+  }, 60_000);
+
+  it('keeps the Ewald panel off the diagram key region at 768x1024', async () => {
+    const page = await pageAt(768, 1024);
+    if (!page) return;
+    await page.click('#vor-ewald-open');
+    const overlap = await page.evaluate(() => {
+      const panel = document.querySelector('.vor-ewald');
+      const spots = [...document.querySelectorAll('[data-spot]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 1);
+      if (!(panel instanceof HTMLElement) || spots.length === 0) return true;
+      const panelBox = panel.getBoundingClientRect();
+      const key = {
+        left: Math.min(...spots.map((box) => box.left)),
+        top: Math.min(...spots.map((box) => box.top)),
+        right: Math.max(...spots.map((box) => box.right)),
+        bottom: Math.max(...spots.map((box) => box.bottom)),
+      };
+      return panelBox.left < key.right - 1 && panelBox.right > key.left + 1 && panelBox.top < key.bottom - 1 && panelBox.bottom > key.top + 1;
+    });
+    expect(overlap).toBe(false);
+    await page.close();
+  }, 60_000);
+
+  it('can scroll the vHIT list into reach on a short window', async () => {
+    for (const [width, height] of [
+      [1366, 768],
+      [1280, 720],
+      [1024, 768],
+    ] as const) {
+      const page = await pageAt(width, height);
+      if (!page) return;
+      await page.click('#vor-ewald-open');
+      const hit = await page.evaluate(() => {
+        const list = document.querySelector('.vor-vhit-rules');
+        if (!(list instanceof HTMLElement)) return false;
+        list.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const box = list.getBoundingClientRect();
+        const target = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height / 2, 8));
+        return list === target || list.contains(target);
+      });
+      expect(hit, `${width}x${height}`).toBe(true);
+      await page.close();
+    }
+  }, 60_000);
 });

@@ -13,6 +13,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   min-height: 0;
   overflow: hidden;
   background: var(--stage);
@@ -366,6 +367,8 @@
   right: 0;
   bottom: 0;
   top: 0;
+  min-width: 0;
+  max-width: 100%;
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -374,7 +377,7 @@
   touch-action: pan-y;
 }
 
-.vor-board-svg { flex: 1 1 auto; width: 100%; min-height: 0; touch-action: none; }
+.vor-board-svg { flex: 1 1 auto; width: 100%; min-width: 0; max-width: 100%; min-height: 0; touch-action: none; }
 
 .vor-seq {
   flex: none;
@@ -498,10 +501,10 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 body.is-ewald .vor-ewald { display: block; }
-@media (max-width: 767px) {
+@media (max-width: 809px) {
   body.is-ewald .vor-sheet { visibility: hidden; pointer-events: none; }
 }
-@media (min-width: 768px) and (min-height: 600px) {
+@media (min-width: 810px) and (min-height: 600px) {
   body.is-ewald .vor-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
@@ -513,7 +516,13 @@ body.is-ewald .vor-ewald { display: block; }
     grid-column: 1;
     grid-row: 1 / -1;
     min-width: 0;
+    max-width: 100%;
     min-height: 0;
+  }
+  body.is-ewald .vor-board,
+  body.is-ewald .vor-board-svg {
+    min-width: 0;
+    max-width: 100%;
   }
   body.is-ewald .vor-sheet {
     grid-column: 2;
@@ -526,10 +535,13 @@ body.is-ewald .vor-ewald { display: block; }
     height: auto;
     max-height: 240px;
     align-self: stretch;
-    overflow: auto;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
     border-left: 1px solid var(--line);
     border-top: 0;
   }
+  body.is-ewald .vor-sheet::-webkit-scrollbar { width: 10px; }
+  body.is-ewald .vor-sheet::-webkit-scrollbar-thumb { background: #8c2f1b; }
   body.is-ewald .vor-ewald {
     grid-column: 2;
     grid-row: 2;
@@ -540,9 +552,10 @@ body.is-ewald .vor-ewald { display: block; }
     bottom: auto;
     width: auto;
     height: auto;
-    max-height: none;
-    align-self: start;
-    overflow: visible;
+    min-height: 0;
+    max-height: 100%;
+    align-self: stretch;
+    overflow: auto;
     box-shadow: none;
   }
 }
@@ -631,6 +644,10 @@ body:not(.is-schematic) .vor-frame-note { visibility: hidden; }
 @media (max-width: 520px) {
   .vor-sheet { height: 128px; }
   .vor-spark { bottom: 156px; }
+}
+
+@media (min-width: 521px) and (max-width: 809px) and (max-height: 720px) {
+  .vor-sheet { height: 150px; max-height: 32vh; }
 }
 
 @media (max-height: 500px) and (max-width: 959px) {

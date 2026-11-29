@@ -523,12 +523,18 @@ function placeEwald(): void {
   const bar = toolbar.getBoundingClientRect();
   const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
   const sheetBox = sheet.getBoundingClientRect();
+  const spots = [...document.querySelectorAll<SVGElement>('[data-spot]')]
+    .map((el) => el.getBoundingClientRect())
+    .filter((box) => box.width > 1);
+  const keyBottom = spots.reduce((max, box) => Math.max(max, box.bottom), 0);
+  const captionBottom = document.querySelector('.vor-seq-main')?.getBoundingClientRect().bottom ?? 0;
   const frame = ewaldFrame({
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
     toolbarBottom: bar.bottom,
     diagramRight: svg?.right ?? window.innerWidth,
     sheet: { left: sheetBox.left, top: sheetBox.top, width: sheetBox.width, height: sheetBox.height },
+    avoidBelow: Math.max(keyBottom, captionBottom),
   });
   panel.style.position = 'fixed';
   panel.style.left = `${frame.left}px`;
