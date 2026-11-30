@@ -159,6 +159,19 @@ export function viewTangent(camera: Vec3, target: Vec3, point: Vec3): Vec3 {
 
 export type VisibleRect = { x: number; y: number; width: number; height: number };
 
+/** The unobscured rectangle is in canvas pixels and sits inside the canvas. */
+export function visibleRectFits(canvasWidth: number, canvasHeight: number, rect: VisibleRect | null): boolean {
+  if (!rect || canvasWidth < 2 || canvasHeight < 2) return false;
+  return (
+    rect.width >= 8 &&
+    rect.height >= 8 &&
+    rect.x >= -1 &&
+    rect.y >= -1 &&
+    rect.x + rect.width <= canvasWidth + 1 &&
+    rect.y + rect.height <= canvasHeight + 1
+  );
+}
+
 /**
  * `setViewOffset` arguments that put the look-at point at the centre of
  * `visible` inside a canvas of `canvasWidth` × `canvasHeight`.

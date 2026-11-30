@@ -1332,6 +1332,17 @@ body.is-compact #help-btn {
   min-width: 44px;
 }
 
+body.is-compact .crumbs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  line-height: 1.2;
+}
+
 body.is-tablet #help-btn,
 body.is-tablet .labelbar button {
   min-height: 44px;
@@ -1686,21 +1697,122 @@ body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .scale-hud,
 body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .modebar,
 body.is-pacs.is-tablet-portrait:not([data-pacs-show="3d"]) .stage-caption { display: none !important; }
 
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs { background: transparent; pointer-events: none; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .stage {
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs {
+  position: relative;
+  inset: auto;
+  order: 4;
+  flex: none;
+  height: auto;
+  background: transparent;
+  pointer-events: none;
+}
+
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-pane { display: none !important; }
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-bar { margin-top: auto; pointer-events: auto; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs-bar { margin-top: 0; pointer-events: auto; }
 
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar,
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar,
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .crumbs {
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar {
   left: 8px;
   right: 8px;
 }
 
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar { top: 8px; }
-body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar { bottom: 64px; }
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar {
+  position: relative;
+  top: auto;
+  order: 1;
+  flex: none;
+  margin: 8px 8px 0;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .view-slot {
+  position: relative;
+  inset: auto;
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px 0;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .crumbs {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  order: 3;
+  flex: none;
+  margin: 0 8px;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar {
+  position: relative;
+  bottom: auto;
+  order: 4;
+  flex: none;
+  margin: 8px 8px;
+}
+
+body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .pacs { order: 5; }
+
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .labelbar button,
 body.is-pacs.is-tablet-portrait[data-pacs-show="3d"] .modebar button { min-height: 44px; min-width: 44px; }
+
+body.is-tablet-portrait .stage { right: min(320px, 32vw); }
+
+body.is-tablet-portrait:not(.is-pacs) .stage {
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .labelbar {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  order: 1;
+  flex: none;
+  margin: 8px 8px 0;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .labelbar button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .view-slot {
+  position: relative;
+  inset: auto;
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px 0;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .crumbs {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  order: 3;
+  flex: none;
+  margin: 0 8px;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .modebar {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  order: 4;
+  flex: none;
+  margin: 8px;
+}
+
+body.is-tablet-portrait:not(.is-pacs) .modebar button { min-height: 44px; }
 
 @media (max-width: 767px) and (orientation: portrait),
        (max-width: 959px) and (orientation: landscape),

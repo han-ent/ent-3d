@@ -411,6 +411,13 @@ function safeInset(edge: 'top' | 'bottom'): number {
 
 function phoneVisible(): { x: number; y: number; width: number; height: number } | null {
   const kind = layoutKind();
+  if (document.body.classList.contains('is-tablet-portrait') && !pacsOpen) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    const sheet = document.getElementById('sheet')?.getBoundingClientRect();
+    const overlap = sheet ? Math.max(0, rect.right - sheet.left) : 0;
+    return { x: 0, y: 0, width: Math.max(80, rect.width - overlap), height: rect.height };
+  }
   if (kind !== 'phone' && kind !== 'tablet') return null;
   const width = Math.max(canvas.clientWidth, window.innerWidth, 1);
   const height = Math.max(canvas.clientHeight, window.innerHeight, 1);
@@ -434,7 +441,7 @@ function phoneVisible(): { x: number; y: number; width: number; height: number }
 }
 
 function syncVisibleRect(): void {
-  if (pacsOpen && layoutKind() === 'tablet') {
+  if (pacsOpen && !singlePlanePacs()) {
     viewer?.setVisibleRect(null);
     return;
   }
@@ -517,6 +524,13 @@ function syncLabelInset(): void {
     return;
   }
   const kind = layoutKind();
+  if (kind === 'tablet' && document.body.classList.contains('is-tablet-portrait')) {
+    const rect = canvas.getBoundingClientRect();
+    const sheet = document.getElementById('sheet')?.getBoundingClientRect();
+    const overlap = sheet ? Math.max(0, rect.right - sheet.left) : 0;
+    viewer.setLabelInset({ top: 12, right: overlap + 12, bottom: 12, left: 12 });
+    return;
+  }
   if (kind === 'tablet') {
     const width = Math.max(canvas.clientWidth, window.innerWidth, 1);
     const sheetW = Math.round(Math.min(width * 0.32, 320));
@@ -1426,14 +1440,49 @@ function setPacs(open: boolean): void {
   if (portraitPhone()) applySnap('peek');
   if (!crosshair && volume) {
     orientPoint(slicePose(volume, activePlane, planeState[activePlane].index).position);
-    requestAnimationFrame(() => syncLabelInset());
+    requestAnimationFrame(() => {
+      syncLabelInset();
+      refitViewToCanvas();
+    });
     return;
   }
   syncPacsMarker();
   syncCrosshair();
   void paintPanes();
   void drawCt();
-  requestAnimationFrame(() => syncLabelInset());
+  requestAnimationFrame(() => {
+    syncLabelInset();
+    if (pacsOpen) refitViewToCanvas();
+  });
+}
+
+function refitViewToCanvas(): void {
+  if (!viewer || !manifest) return;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (width < 2 || height < 2) return;
+  const onScreen = viewer.targetOnScreen();
+  if (onScreen.visible && onScreen.x > 8 && onScreen.y > 8 && onScreen.x < width - 8 && onScreen.y < height - 8) return;
+  const stage = currentStage();
+  const box = stageBox(stage);
+  const view = STAGE_VIEW[stage];
+  if (!box) return;
+  const pose = frameAabb({
+    box,
+    direction: view.direction,
+    up: view.up,
+    fovDeg: view.fov,
+    viewWidthPx: width,
+    viewHeightPx: height,
+    margin: view.margin,
+  });
+  const limits = STAGE_LIMITS[stage];
+  let position = pose.position;
+  if (pose.distance < limits.min || pose.distance > limits.max) {
+    const distance = Math.min(limits.max, Math.max(limits.min, pose.distance));
+    position = placeAlong(pose.target, view.direction, distance);
+  }
+  viewer.flyTo(position, pose.target, view.up, view.fov);
 }
 
 function refreshPlaneButtons(): void {
@@ -2733,7 +2782,10 @@ window.addEventListener('resize', () => {
   applySnap(sheetSnap);
   syncLabelInset();
   renderBackChip();
-  if (pacsOpen) void paintPanes();
+  if (pacsOpen) {
+    void paintPanes();
+    refitViewToCanvas();
+  }
 });
 const blockPinch = (event: Event) => event.preventDefault();
 document.addEventListener('gesturestart', blockPinch, { passive: false });
