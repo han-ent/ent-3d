@@ -18,5 +18,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Install
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
       - name: Test
-        run: npm ci && npm test && npm run build
+        run: npm test && npm run build

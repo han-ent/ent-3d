@@ -7,6 +7,9 @@ import type { CanalFile, GraphFile, ParamsFile, Vec3, VorBundle } from './types'
  * `StepInput`: scale a canal, or pass a short angular-velocity pulse.
  * Phase 3 (canalithiasis / cupulolithiasis) adds `canalithDegPerSec`.
  * The same graph and the same step function stay in place.
+ *
+ * Signs: src/vor/convention.ts. Nystagmus is named by the fast phase.
+ * Left and right are the patient's. Torsion follows the upper pole.
  */
 
 export type StepInput = {

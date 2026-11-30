@@ -108,6 +108,7 @@ export function renderMeters(host: HTMLElement, bundle: VorBundle, state: VorSta
 
 function controlsHtml(): string {
   return `
+    <p class="vor-note" data-i18n="vor.sequenceSource"></p>
     <div class="vor-sheet-controls">
       <fieldset>
         <legend data-i18n="vor.hypo"></legend>
@@ -115,6 +116,7 @@ function controlsHtml(): string {
           <button type="button" data-hypo="off" data-i18n="vor.hypoOff"></button>
           <button type="button" data-hypo="right" data-i18n="vor.hypoRight"></button>
           <button type="button" data-hypo="left" data-i18n="vor.hypoLeft"></button>
+          <button type="button" data-hypo="both" data-i18n="vor.hypoBoth"></button>
         </div>
       </fieldset>
       <fieldset>

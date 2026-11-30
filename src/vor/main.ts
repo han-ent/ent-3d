@@ -9,6 +9,14 @@ import { headerLinks, renderHeader } from '../shared/ui/chrome';
 import { createState, driveOrder, modelNumbers, step, type VorState } from './engine';
 import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
+import { activeTones, mountBoard, paintBoard } from './board';
+import { hitStation } from './hit';
+import { vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
+import tableText from './content/dizziness-tests.csv?raw';
+import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase, torsionalSlowUpperPole, verticalFastPhase } from './convention';
+import { ewaldFrame, ewaldSharesColumn } from './ewald-frame';
+import { sideGains } from './impulse';
+import { afterSequenceTick, brokenIds, sequenceCaption, spikeCount, tonesForDisplay, yawSequence, type TurnWay } from './sequence';
 import { VorScene, type LabelCopy } from './scene';
 import { renderMeters, renderSheet } from './sheet';
 import type { CanalFile, GraphFile, LayoutFile, ParamsFile, Vec3, VorBundle } from './types';
@@ -36,18 +44,42 @@ workspace.innerHTML = `
         .map((link) => `<a href="${link.href}" data-i18n="${link.key}"${link.id === 'vor' ? ' class="is-active"' : ''}></a>`)
         .join('')}
     </nav>
+    <div class="vor-board" id="vor-board"></div>
     <div class="vor-toolbar" id="vor-toolbar">
       <div class="vor-bar">
         <div class="vor-scroll" id="vor-maneuvers"></div>
-        <button type="button" id="vor-more" class="vor-more" data-i18n="vor.more" aria-expanded="false"></button>
+        <label class="vor-slider vor-speed"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
+        <button type="button" id="vor-sequence" aria-pressed="false">
+          <span class="vor-long" data-i18n="vor.sequencePlay"></span>
+          <span class="vor-short" data-i18n="vor.sequenceShort"></span>
+        </button>
+        <button type="button" id="vor-ewald-open" aria-pressed="false">
+          <span class="vor-long" data-i18n="vor.ewaldOpen"></span>
+          <span class="vor-short">Ewald</span>
+        </button>
+        <button type="button" id="vor-more" class="vor-more" aria-expanded="false">
+          <span class="vor-long" data-i18n="vor.more"></span>
+          <span class="vor-short vor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1L14.5 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9.2 4.2a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.6L4.6 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.4a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.3 1.8a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.3-1.8a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg></span>
+        </button>
       </div>
       <div class="vor-scroll" id="vor-tools">
         <div class="vor-extra" id="vor-extra"></div>
-        <label class="vor-slider"><span data-i18n="vor.velocity"></span><input type="range" id="vor-velocity" min="10" max="300" step="10" value="60"></label>
+        <label class="vor-yaw-ctl">
+          <span data-i18n="vor.yawLeft"></span>
+          <input type="range" id="vor-yaw" min="-150" max="150" step="5" value="0">
+          <span data-i18n="vor.yawRight"></span>
+        </label>
         <div class="vor-inline" id="vor-views"></div>
         <div class="vor-inline" id="vor-drag"></div>
         <button type="button" id="vor-reset" data-i18n="vor.resetHead"></button>
         <button type="button" id="vor-inhibition" data-i18n="vor.showInhibition" aria-pressed="false"></button>
+        <button type="button" id="vor-schematic" data-i18n="vor.schematic" aria-pressed="false"></button>
+        <div class="vor-seg" id="vor-hit">
+          <button type="button" data-hypo="off" data-i18n="vor.hypoOff"></button>
+          <button type="button" data-hypo="right" data-i18n="vor.hypoRight"></button>
+          <button type="button" data-hypo="left" data-i18n="vor.hypoLeft"></button>
+          <button type="button" data-hypo="both" data-i18n="vor.hypoBoth"></button>
+        </div>
       </div>
     </div>
     <p class="vor-frame-note" data-i18n="vor.frameNote"></p>
@@ -68,6 +100,12 @@ const status = workspace.querySelector<HTMLElement>('#vor-status')!;
 const spark = workspace.querySelector<HTMLCanvasElement>('#vor-spark')!;
 const dev = workspace.querySelector<HTMLElement>('#vor-dev')!;
 const velocityInput = workspace.querySelector<HTMLInputElement>('#vor-velocity')!;
+const yawInput = workspace.querySelector<HTMLInputElement>('#vor-yaw')!;
+const board = workspace.querySelector<HTMLElement>('#vor-board')!;
+mountBoard(board);
+const stage = workspace.querySelector('.vor-stage');
+const ewaldPanel = board.querySelector('#vor-ewald');
+if (stage && ewaldPanel) stage.append(ewaldPanel);
 
 const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
   { id: 'yaw-left', key: 'vor.yawLeft', axis: [0, 0, 1] },
@@ -82,11 +120,10 @@ const MANEUVERS: { id: string; key: string; axis: Vec3 | 'lac' | 'rac' }[] = [
 
 const maneuverHost = workspace.querySelector<HTMLElement>('#vor-maneuvers')!;
 const extraHost = workspace.querySelector<HTMLElement>('#vor-extra')!;
-const maneuverButtons = MANEUVERS.map(
-  (item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`,
-).join('');
-maneuverHost.innerHTML = maneuverButtons;
-extraHost.innerHTML = MANEUVERS.slice(4)
+maneuverHost.innerHTML = MANEUVERS.filter((item) => item.id.startsWith('yaw'))
+  .map((item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`)
+  .join('');
+extraHost.innerHTML = MANEUVERS.filter((item) => !item.id.startsWith('yaw'))
   .map((item) => `<button type="button" data-maneuver="${item.id}" data-i18n="${item.key}"></button>`)
   .join('');
 const viewHost = workspace.querySelector<HTMLElement>('#vor-views')!;
@@ -101,7 +138,7 @@ dragHost.innerHTML = `
 applyI18n(workspace);
 
 type DragMode = 'view' | 'head';
-type Hypo = 'off' | 'right' | 'left';
+type Hypo = 'off' | 'right' | 'left' | 'both';
 type Preset = keyof typeof ORBIT_VIEWS;
 
 let bundle: VorBundle | null = null;
@@ -120,6 +157,12 @@ let layoutTarget = 0;
 let maneuver: string | null = SHOT && (DEMO === 'yaw-right' || DEMO === 'eyes') ? 'yaw-right' : null;
 let includeInhibition = false;
 let headDrag: Vec3 | null = null;
+let seqPlaying = false;
+let seqIndex = 0;
+let seqAcc = 0;
+let seqPinned = false;
+let seqTurn: TurnWay = 'right';
+let schematic = false;
 const history: { rhc: number; lhc: number; eye: number }[] = [];
 
 const pointers = new Map<number, { x: number; y: number }>();
@@ -153,19 +196,42 @@ function velocity(): number {
 
 function canalScale(): Record<string, number> {
   if (hypo === 'off') return {};
-  const ids = hypo === 'right' ? ['rhc', 'rac', 'rpc'] : ['lhc', 'lac', 'lpc'];
+  const ids =
+    hypo === 'both'
+      ? ['rhc', 'rac', 'rpc', 'lhc', 'lac', 'lpc']
+      : hypo === 'right'
+        ? ['rhc', 'rac', 'rpc']
+        : ['lhc', 'lac', 'lpc'];
   const scale: Record<string, number> = {};
   for (const id of ids) scale[id] = 0;
   return scale;
 }
 
+let headAccel = 0;
+let headVelocity = 0;
+
+function integrateAccel(dt: number): void {
+  if (maneuver || headDrag) {
+    headVelocity = 0;
+    return;
+  }
+  headVelocity += headAccel * dt;
+  if (Math.abs(headAccel) < 1) headVelocity *= Math.exp(-dt / 0.35);
+  headVelocity = Math.max(-500, Math.min(500, headVelocity));
+}
+
 function omegaNow(): Vec3 {
   const drag = headDrag;
   if (drag) return drag;
-  if (!maneuver) return [0, 0, 0];
-  const axis = axisFor(maneuver);
-  const speedDeg = velocity();
-  return [axis[0] * speedDeg, axis[1] * speedDeg, axis[2] * speedDeg];
+  if (Math.abs(headVelocity) > 1 && !maneuver) return [0, 0, -headVelocity];
+  if (maneuver) {
+    const axis = axisFor(maneuver);
+    const speedDeg = velocity();
+    return [axis[0] * speedDeg, axis[1] * speedDeg, axis[2] * speedDeg];
+  }
+  const yaw = Number(yawInput.value) || 0;
+  if (Math.abs(yaw) > 1) return [0, 0, -yaw];
+  return [0, 0, 0];
 }
 
 function headMoving(): boolean {
@@ -205,7 +271,7 @@ function refreshLabels(): void {
 }
 
 function syncSheetControls(): void {
-  sheet.querySelectorAll<HTMLButtonElement>('[data-hypo]').forEach((button) => {
+  workspace.querySelectorAll<HTMLButtonElement>('[data-hypo]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.hypo === hypo ? 'true' : 'false');
   });
   const pause = sheet.querySelector<HTMLButtonElement>('[data-pause]');
@@ -236,15 +302,18 @@ function refreshSheet(): void {
   );
   syncSheetControls();
   renderMeters(sheet, bundle, state, selected, t);
+  paintPopover();
 }
 
 function paintChrome(): void {
   document.title = `${t('vor.title')} · ENT 3D`;
   applyI18n(header);
   applyI18n(workspace);
-  maneuverHost.querySelectorAll<HTMLButtonElement>('[data-maneuver]').forEach((button) => {
+  toolbar.querySelectorAll<HTMLButtonElement>('[data-maneuver]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.maneuver === maneuver ? 'true' : 'false');
   });
+  const schematicBtn = workspace.querySelector<HTMLButtonElement>('#vor-schematic');
+  if (schematicBtn) schematicBtn.setAttribute('aria-pressed', schematic ? 'true' : 'false');
   viewHost.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => {
     button.setAttribute('aria-pressed', button.dataset.view === preset ? 'true' : 'false');
   });
@@ -253,6 +322,20 @@ function paintChrome(): void {
   });
   const inhibition = workspace.querySelector<HTMLButtonElement>('#vor-inhibition');
   if (inhibition) inhibition.setAttribute('aria-pressed', includeInhibition ? 'true' : 'false');
+  const sequenceBtn = workspace.querySelector<HTMLButtonElement>('#vor-sequence');
+  if (sequenceBtn) {
+    const label = t(seqPlaying ? 'vor.sequencePause' : 'vor.sequencePlay');
+    const short = t(seqPlaying ? 'vor.sequencePauseShort' : 'vor.sequenceShort');
+    const long = sequenceBtn.querySelector('.vor-long');
+    const brief = sequenceBtn.querySelector('.vor-short');
+    if (long) long.textContent = label;
+    if (brief) brief.textContent = short;
+    sequenceBtn.setAttribute('aria-label', label);
+    sequenceBtn.setAttribute('aria-pressed', seqPlaying ? 'true' : 'false');
+  }
+  document.querySelector('#vor-ewald-open')?.setAttribute('aria-label', t('vor.ewaldOpen'));
+  document.querySelector('#vor-more')?.setAttribute('aria-label', t('vor.more'));
+  document.body.classList.toggle('is-schematic', schematic);
   refreshLabels();
   refreshSheet();
 }
@@ -320,7 +403,7 @@ sheet.addEventListener('click', (event) => {
     refreshSheet();
     return;
   }
-  if (button.dataset.hypo === 'off' || button.dataset.hypo === 'right' || button.dataset.hypo === 'left') {
+  if (button.dataset.hypo === 'off' || button.dataset.hypo === 'right' || button.dataset.hypo === 'left' || button.dataset.hypo === 'both') {
     hypo = button.dataset.hypo;
     syncSheetControls();
   }
@@ -360,7 +443,7 @@ sheet.addEventListener('change', (event) => {
 const toolbar = workspace.querySelector<HTMLElement>('#vor-toolbar')!;
 toolbar.addEventListener('pointerdown', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-maneuver]');
-  if (!button) return;
+  if (!button || button.closest('#vor-extra')) return;
   event.preventDefault();
   maneuver = button.dataset.maneuver ?? null;
   button.setPointerCapture(event.pointerId);
@@ -368,12 +451,24 @@ toolbar.addEventListener('pointerdown', (event) => {
 });
 const releaseManeuver = (event: PointerEvent) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-maneuver]');
-  if (!button) return;
+  if (!button || button.closest('#vor-extra')) return;
   if (maneuver === button.dataset.maneuver && !(SHOT && DEMO)) maneuver = null;
   paintChrome();
 };
 toolbar.addEventListener('pointerup', releaseManeuver);
 toolbar.addEventListener('pointercancel', releaseManeuver);
+toolbar.addEventListener('click', (event) => {
+  const hypoBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
+  if (hypoBtn && (hypoBtn.dataset.hypo === 'off' || hypoBtn.dataset.hypo === 'right' || hypoBtn.dataset.hypo === 'left' || hypoBtn.dataset.hypo === 'both')) {
+    hypo = hypoBtn.dataset.hypo;
+    syncSheetControls();
+    return;
+  }
+  const plane = (event.target as HTMLElement).closest<HTMLButtonElement>('#vor-extra [data-maneuver]');
+  if (!plane?.dataset.maneuver) return;
+  maneuver = maneuver === plane.dataset.maneuver ? null : plane.dataset.maneuver;
+  paintChrome();
+});
 workspace.querySelector('#vor-more')?.addEventListener('click', () => {
   const tools = workspace.querySelector('#vor-tools');
   const more = workspace.querySelector('#vor-more');
@@ -381,6 +476,194 @@ workspace.querySelector('#vor-more')?.addEventListener('click', () => {
   const open = tools.classList.toggle('is-open');
   more.setAttribute('aria-expanded', open ? 'true' : 'false');
 });
+yawInput.addEventListener('input', () => {
+  maneuver = null;
+  headAccel = 0;
+  paintChrome();
+});
+document.querySelector<HTMLInputElement>('#vor-accel')?.addEventListener('input', (event) => {
+  headAccel = Number((event.target as HTMLInputElement).value) || 0;
+  maneuver = null;
+});
+document.querySelector('#vor-ewald')?.addEventListener('click', (event) => {
+  const hypoBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hypo]');
+  const choice = hypoBtn?.dataset.hypo;
+  if (choice === 'off' || choice === 'right' || choice === 'left' || choice === 'both') {
+    hypo = choice;
+    syncSheetControls();
+  }
+});
+document.querySelector('#vor-ewald-open')?.addEventListener('click', () => {
+  document.body.classList.toggle('is-ewald');
+  const open = document.body.classList.contains('is-ewald');
+  document.querySelector('#vor-ewald-open')?.setAttribute('aria-pressed', open ? 'true' : 'false');
+  placeEwald();
+});
+window.addEventListener('resize', () => {
+  placePop();
+  placeEwald();
+});
+
+function placeEwald(): void {
+  const panel = document.querySelector<HTMLElement>('#vor-ewald');
+  if (!panel) return;
+  if (ewaldSharesColumn(window.innerWidth, window.innerHeight)) {
+    if (panel.parentElement !== workspace) workspace.append(panel);
+    panel.style.position = '';
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+    panel.style.width = '';
+    panel.style.height = '';
+    panel.style.maxHeight = '';
+    return;
+  }
+  if (stage && panel.parentElement !== stage) stage.append(panel);
+  const bar = toolbar.getBoundingClientRect();
+  const svg = document.querySelector('.vor-board-svg')?.getBoundingClientRect();
+  const sheetBox = sheet.getBoundingClientRect();
+  const spots = [...document.querySelectorAll<SVGElement>('[data-spot]')]
+    .map((el) => el.getBoundingClientRect())
+    .filter((box) => box.width > 1);
+  const keyBottom = spots.reduce((max, box) => Math.max(max, box.bottom), 0);
+  const captionBottom = document.querySelector('.vor-seq-main')?.getBoundingClientRect().bottom ?? 0;
+  const frame = ewaldFrame({
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    toolbarBottom: bar.bottom,
+    diagramRight: svg?.right ?? window.innerWidth,
+    sheet: { left: sheetBox.left, top: sheetBox.top, width: sheetBox.width, height: sheetBox.height },
+    avoidBelow: Math.max(keyBottom, captionBottom),
+  });
+  panel.style.position = 'fixed';
+  panel.style.left = `${frame.left}px`;
+  panel.style.top = `${frame.top}px`;
+  panel.style.right = 'auto';
+  panel.style.bottom = 'auto';
+  panel.style.width = `${frame.width}px`;
+  panel.style.maxHeight = `${frame.maxHeight}px`;
+  panel.style.height = frame.height > 0 ? `${frame.height}px` : 'auto';
+}
+
+function placePop(): void {
+  const pop = document.querySelector<HTMLElement>('#vor-pop');
+  if (!pop) return;
+  pop.style.left = '';
+  pop.style.right = '';
+  pop.style.top = '';
+  pop.style.bottom = '';
+  pop.style.width = '';
+  pop.style.maxWidth = '';
+  pop.style.maxHeight = '';
+}
+document.querySelector<HTMLInputElement>('#vor-cutoff')?.addEventListener('input', (event) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  if (bundle && Number.isFinite(value)) bundle.params.inhibitorySaturationDegPerSec.value = value;
+});
+document.querySelector('#vor-pop-close')?.addEventListener('click', () => {
+  selected = null;
+  paintPopover();
+  refreshSheet();
+});
+workspace.querySelector('#vor-sequence')?.addEventListener('click', () => {
+  if (seqPlaying) {
+    seqPlaying = false;
+  } else {
+    if (seqIndex >= 8) seqIndex = 0;
+    seqPinned = false;
+    seqPlaying = true;
+    seqAcc = 0;
+  }
+  paintChrome();
+});
+workspace.querySelector('#vor-schematic')?.addEventListener('click', () => {
+  schematic = !schematic;
+  paintChrome();
+});
+board.addEventListener('click', (event) => {
+  const station = (event.target as HTMLElement).closest<HTMLElement>('[data-station]');
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-step]');
+  if (station?.dataset.station) selected = station.dataset.station;
+  if (button?.classList.contains('vor-chip')) {
+    seqIndex = Math.max(0, Number(button.dataset.step) - 1);
+    seqPlaying = false;
+    seqPinned = true;
+    paintChrome();
+    return;
+  }
+  if (station?.dataset.station && !button) {
+    refreshSheet();
+    return;
+  }
+  if (!button) return;
+  seqIndex = Math.max(0, Number(button.dataset.step) - 1);
+  seqPlaying = false;
+  seqPinned = true;
+  paintChrome();
+});
+let boardPointer: { x: number; y: number; yaw: number; moved: boolean } | null = null;
+function stopHeadDrag(): void {
+  if (boardPointer?.moved) yawInput.value = '0';
+  boardPointer = null;
+}
+board.addEventListener('pointerdown', (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest('button') || !target.closest('svg')) return;
+  event.preventDefault();
+  boardPointer = { x: event.clientX, y: event.clientY, yaw: Number(yawInput.value) || 0, moved: false };
+  board.setPointerCapture(event.pointerId);
+});
+board.addEventListener('pointermove', (event) => {
+  if (!boardPointer) return;
+  const dx = event.clientX - boardPointer.x;
+  if (Math.abs(dx) < 8) return;
+  boardPointer.moved = true;
+  maneuver = null;
+  seqPinned = false;
+  const next = Math.max(-150, Math.min(150, boardPointer.yaw - dx * 0.7));
+  yawInput.value = String(Math.round(next / 5) * 5);
+});
+board.addEventListener('pointerup', (event) => {
+  const drag = boardPointer;
+  stopHeadDrag();
+  if (!drag || drag.moved) return;
+  const id = stationUnder(event.clientX, event.clientY);
+  if (id) {
+    selected = id;
+    refreshSheet();
+  }
+});
+board.addEventListener('pointercancel', () => {
+  stopHeadDrag();
+});
+
+function stationUnder(x: number, y: number): string | null {
+  const targets: { id: string; cx: number; cy: number; rw: number; rh: number }[] = [];
+  board.querySelectorAll<SVGGraphicsElement>('[data-spot]').forEach((spot) => {
+    const id = spot.dataset.spot ?? '';
+    const center = spotCenter(spot);
+    if (!id || !center) return;
+    targets.push({ id, cx: center.x, cy: center.y, rw: 0, rh: 0 });
+  });
+  return hitStation(x, y, targets);
+}
+
+function spotCenter(spot: SVGGraphicsElement): { x: number; y: number } | null {
+  const rect = spot.getBoundingClientRect();
+  if (rect.width >= 0.5 || rect.height >= 0.5) {
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+  const svg = spot.ownerSVGElement;
+  const matrix = spot.getScreenCTM();
+  if (!svg || !matrix) return null;
+  const box = spot.getBBox();
+  const point = svg.createSVGPoint();
+  point.x = box.x + box.width / 2;
+  point.y = box.y + box.height / 2;
+  const screen = point.matrixTransform(matrix);
+  return { x: screen.x, y: screen.y };
+}
 
 viewHost.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-view]');
@@ -493,6 +776,7 @@ function frame(now: number): void {
   if (layoutT < layoutTarget) layoutT = Math.min(layoutTarget, layoutT + real / 0.75);
   if (layoutT > layoutTarget) layoutT = Math.max(layoutTarget, layoutT - real / 0.75);
   if (bundle && state && view) {
+    integrateAccel(real);
     const omega = omegaNow();
     if (!paused) {
       acc += real * speed;
@@ -541,6 +825,8 @@ function frame(now: number): void {
     view.applyState(state, selected ? new Set(connected()) : null, baseline);
     view.render(now);
     renderMeters(sheet, bundle, state, selected, t);
+    paintPathway(real);
+    paintEwald();
     paintGain();
     drawSpark();
     drawDev();
@@ -579,6 +865,23 @@ async function boot(): Promise<void> {
       view.flyTo(ORBIT_VIEWS.eyes, false);
       velocityInput.value = '50';
     }
+    if (SHOT && DEMO === 'sequence') {
+      const moment = Math.min(3, Math.max(1, Number(query.get('moment') || 1)));
+      seqPinned = true;
+      seqIndex = [0, 5, 8][moment - 1];
+      seqTurn = 'right';
+      maneuver = 'yaw-right';
+      velocityInput.value = '80';
+      yawInput.value = '80';
+      paused = true;
+      const frames = [4, 8, 12][moment - 1];
+      const omega: Vec3 = [0, 0, -80];
+      for (let i = 0; i < frames; i += 1) {
+        step(bundle, state, { omegaReidDeg: omega, dt: 1 / 60 }, order);
+        view.applyHead(omega, 1 / 60);
+        pushHistory();
+      }
+    }
     if (SHOT && (DEMO === 'yaw-right' || DEMO === 'eyes')) {
       const omega: Vec3 = [0, 0, DEMO === 'eyes' ? -50 : -80];
       for (let i = 0; i < 14; i += 1) {
@@ -596,6 +899,167 @@ async function boot(): Promise<void> {
 }
 
 void boot();
+
+function pathwayTurn(): TurnWay {
+  const z = omegaNow()[2];
+  if (z < -8) seqTurn = 'right';
+  else if (z > 8) seqTurn = 'left';
+  return seqTurn;
+}
+
+function paintPathway(real = 0): void {
+  if (!state) return;
+  const stageBox = canvas.getBoundingClientRect();
+  const toolbarBox = toolbar.getBoundingClientRect();
+  const sheetBox = sheet.getBoundingClientRect();
+  const sheetCovers = sheetBox.top < stageBox.bottom - 8 && sheetBox.bottom > stageBox.bottom - 8 && sheetBox.left < stageBox.right - 8;
+  board.style.top = `${Math.max(0, toolbarBox.bottom - stageBox.top)}px`;
+  board.style.bottom = sheetCovers ? `${Math.max(0, stageBox.bottom - sheetBox.top)}px` : '0px';
+  const wasPlaying = seqPlaying;
+  if (seqPlaying && !seqPinned) {
+    seqAcc += real;
+    if (seqAcc >= 0.7 / Math.max(speed, 0.2)) {
+      seqAcc = 0;
+      const next = afterSequenceTick(seqIndex);
+      seqIndex = next.index;
+      seqPlaying = next.playing;
+    }
+  }
+  if (wasPlaying && !seqPlaying) paintChrome();
+  const turn = pathwayTurn();
+  const steps = yawSequence(turn);
+  const omega = omegaNow();
+  const yawing = Math.abs(omega[2]) > 8 && Math.abs(omega[2]) >= Math.abs(omega[0]) && Math.abs(omega[2]) >= Math.abs(omega[1]);
+  const otherPlane = Boolean(maneuver && !maneuver.startsWith('yaw'));
+  const stepping = seqPlaying || seqPinned;
+  const revealed = stepping ? seqIndex + 1 : 9;
+  const current = stepping ? seqIndex + 1 : 0;
+  const lang = getLabelLang();
+  const step = steps[Math.max(0, (stepping ? seqIndex : 8))];
+  const line = otherPlane
+    ? { main: t('vor.planeIn3d'), sub: lang.en && lang.ko ? t('vor.planeIn3dKo') : undefined }
+    : yawing || stepping
+      ? sequenceCaption(step, lang)
+      : { main: t('vor.sequenceIdle'), sub: lang.en && lang.ko ? t('vor.sequenceIdleKo') : undefined };
+  if (!lang.ko && !stepping && !yawing && !otherPlane) line.sub = undefined;
+  if (!lang.en && !stepping && !yawing && !otherPlane) {
+    line.main = t('vor.sequenceIdleKo');
+    line.sub = undefined;
+  }
+  if (otherPlane && !lang.en) {
+    line.main = t('vor.planeIn3dKo');
+    line.sub = undefined;
+  }
+  const canal = turn === 'right' ? 'rhc' : 'lhc';
+  const deflection = state.deflection[canal] ?? 0;
+  const firing = state.firing[canal] ?? baseline;
+  const extra = Math.abs(firing - baseline);
+  const broken = new Set(hypo === 'both' ? [...brokenIds('right'), ...brokenIds('left')] : brokenIds(hypo));
+  const nominalEyes = seqPinned && seqIndex === 8 && !yawing;
+  paintBoard(board, {
+    steps,
+    revealed,
+    current,
+    broken,
+    gazePx: nominalEyes ? (turn === 'right' ? 18 : -18) : state.eyePos.right[2] * 1.5,
+    cupulaDeg: Math.abs(deflection) < 4 && (yawing || nominalEyes) ? (turn === 'right' ? 16 : -16) : deflection * 0.45,
+    flow: yawing || nominalEyes ? (turn === 'right' ? 1 : -1) : Math.sign(deflection),
+    rate: extra > 4 ? Math.min(1, extra / 450) : stepping ? 0.2 : 0,
+    spikes: broken.has(canal) ? 0 : spikeCount(extra > 4 ? extra : stepping ? 80 : 0),
+    insetSide: turn,
+    lang: getLabelLang(),
+    captionMain: line.main,
+    captionSub: line.sub ?? '',
+    progress: stepping ? steps[Math.min(seqIndex, 8)].ms / 15 : yawing ? 1 : 0,
+    activeNodes: yawing || stepping ? tonesForDisplay(activeTones(steps, revealed), broken, turn) : new Map(),
+    turn,
+  });
+}
+
+const dizzinessRows = parseDizzinessTable(tableText);
+const vhitNumbers = vhitCutoffs(dizzinessRows);
+
+function paintPopover(): void {
+  const pop = document.querySelector<HTMLElement>('#vor-pop');
+  if (!pop || !bundle) return;
+  const node = selected ? bundle.graph.nodes.find((item) => item.id === selected) : undefined;
+  pop.hidden = !node;
+  placePop();
+  if (document.body.classList.contains('is-ewald')) placeEwald();
+  const en = pop.querySelector('.vor-pop-en');
+  const ko = pop.querySelector('.vor-pop-ko');
+  if (en) en.textContent = node?.nameEn ?? '';
+  if (ko) ko.textContent = node?.nameKo ?? '';
+}
+
+let gainKey = '';
+let gainPair = { right: 1, left: 1 };
+
+function lesionScale(): Record<string, number> | undefined {
+  if (hypo === 'off') return undefined;
+  return canalScale();
+}
+
+function markGrade(id: string, live: boolean): void {
+  const badge = document.getElementById(id)?.parentElement?.querySelector('.vor-grade-c');
+  badge?.classList.toggle('is-live', live);
+}
+
+function paintEwald(): void {
+  if (!state || !bundle) return;
+  const rightFire = state.firing.rhc ?? 0;
+  const leftFire = state.firing.lhc ?? 0;
+  const peak = Math.max(rightFire, leftFire, 1);
+  const rightBar = document.querySelector<HTMLElement>('#vor-bar-r');
+  const leftBar = document.querySelector<HTMLElement>('#vor-bar-l');
+  if (rightBar) rightBar.style.width = `${(rightFire / peak) * 100}%`;
+  if (leftBar) leftBar.style.width = `${(leftFire / peak) * 100}%`;
+  const fireR = document.querySelector('#vor-fire-r');
+  const fireL = document.querySelector('#vor-fire-l');
+  if (fireR) fireR.textContent = `${rightFire.toFixed(0)} /s`;
+  if (fireL) fireL.textContent = `${leftFire.toFixed(0)} /s`;
+  const accelRead = document.querySelector('#vor-accel-read');
+  if (accelRead) accelRead.textContent = `${headAccel.toFixed(0)} °/s² · ${headVelocity.toFixed(0)} °/s`;
+  const cutoffRead = document.querySelector('#vor-cutoff-read');
+  const cutoff = bundle.params.inhibitorySaturationDegPerSec.value;
+  if (cutoffRead) cutoffRead.textContent = `${cutoff.toFixed(0)} °/s`;
+  const key = `${hypo}:${cutoff.toFixed(0)}`;
+  if (key !== gainKey) {
+    gainPair = sideGains(bundle, lesionScale());
+    gainKey = key;
+  }
+  const judge = {
+    rightLow: gainPair.right < vhitNumbers.gainBelow,
+    leftLow: gainPair.left < vhitNumbers.gainBelow,
+    asymmetric: Math.abs(gainPair.right - gainPair.left) > vhitNumbers.asymmetryAbove,
+    bvp: gainPair.right < vhitNumbers.bvpBelow && gainPair.left < vhitNumbers.bvpBelow,
+  };
+  const eye = state.slowOmega.right;
+  const slowH = horizontalSlowPhase(eye[2]);
+  const vert = verticalFastPhase(eye[1]);
+  const pole = torsionalSlowUpperPole(eye[0]);
+  const low = document.querySelector('#vor-rule-low');
+  const gap = document.querySelector('#vor-rule-gap');
+  const bvp = document.querySelector('#vor-rule-bvp');
+  if (low) low.textContent = `${t('vor.gainRight')} ${gainPair.right.toFixed(2)} · ${t('vor.gainLeft')} ${gainPair.left.toFixed(2)}${judge.rightLow || judge.leftLow ? ` · ${t('vor.abnormal')}` : ''}`;
+  if (gap) gap.textContent = `${t('vor.gap')} ${Math.abs(gainPair.right - gainPair.left).toFixed(2)}${judge.asymmetric ? ` · ${t('vor.abnormal')}` : ''}`;
+  if (bvp) bvp.textContent = `${t('vor.bvp')}${judge.bvp ? ` · ${t('vor.abnormal')}` : ''}`;
+  markGrade('vor-rule-low', judge.rightLow || judge.leftLow);
+  markGrade('vor-rule-gap', judge.asymmetric);
+  markGrade('vor-rule-bvp', judge.bvp);
+  const parts: string[] = [];
+  if (slowH !== 'none') parts.push(`${t('vor.nystagmus')} ${nystagmusSide(slowH) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
+  if (vert !== 'none') parts.push(`${t('vor.fastVertical')} ${vert === 'up' ? t('vor.fastUp') : t('vor.fastDown')}`);
+  if (pole !== 'none') parts.push(`${t('vor.fastTorsion')} ${torsionalFastPhase(pole) === 'right' ? t('vor.patientRight') : t('vor.patientLeft')}`);
+  const omega = omegaNow();
+  const head = Math.hypot(omega[0], omega[1], omega[2]);
+  const timing = saccadeTiming(state.catchUp.right || state.catchUp.left, head);
+  if (timing === 'covert') parts.push(t('vor.covert'));
+  if (timing === 'overt') parts.push(t('vor.overt'));
+  const slot = document.querySelector('#vor-vhit');
+  if (slot) slot.textContent = parts.join(' · ');
+  board.classList.toggle('is-catch', state.catchUp.right || state.catchUp.left);
+}
 
 function speedText(value: number): string {
   return `${Number(value.toFixed(2))}×`;
