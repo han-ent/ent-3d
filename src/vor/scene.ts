@@ -69,6 +69,18 @@ export class VorScene {
   private scratch = new THREE.Vector3();
   private scratchB = new THREE.Vector3();
   private scratchC = new THREE.Vector3();
+  private debris = new Map<string, THREE.Mesh[]>();
+  private debrisMat = new THREE.MeshStandardMaterial({ color: '#f3d56a', emissive: '#8a5a10', roughness: 0.35, emissiveIntensity: 0.2 });
+  private arrow = new THREE.Group();
+  private arrowLine = new THREE.Group();
+  private torsionMark = new THREE.Group();
+  private pose = new THREE.Quaternion();
+  private turnQ = new THREE.Quaternion();
+  private readonly poseAxis = {
+    x: new THREE.Vector3(1, 0, 0),
+    y: new THREE.Vector3(0, 1, 0),
+    z: new THREE.Vector3(0, 0, 1),
+  };
 
   constructor(canvas: HTMLCanvasElement, labels: HTMLElement, bundle: VorBundle) {
     this.canvas = canvas;
@@ -133,6 +145,60 @@ export class VorScene {
   /** Visible band for labels, in canvas pixels. `blocks` are holes such as the sparkline. */
   setLabelFrame(frame: { top: number; bottom: number; blocks: { left: number; top: number; right: number; bottom: number }[] }): void {
     this.frame = frame;
+  }
+
+  /**
+   * Place the head at a schematic pose. `blend` 0 is upright. Degrees are a drawing.
+   * Turns are local, in scene axes: +X patient right, +Y superior, +Z posterior.
+   */
+  setPose(turns: readonly { axis: 'x' | 'y' | 'z'; deg: number }[], blend: number): void {
+    this.pose.identity();
+    for (const turn of turns) {
+      this.turnQ.setFromAxisAngle(this.poseAxis[turn.axis], (turn.deg * Math.PI) / 180);
+      this.pose.multiply(this.turnQ);
+    }
+    this.turnQ.identity();
+    this.turnQ.slerp(this.pose, Math.min(1, Math.max(0, blend)));
+    this.head.quaternion.copy(this.turnQ);
+  }
+
+  /** Debris sits on the affected canal and slides while endolymph is moving. */
+  setOtoconia(canalId: string | null, along: number, moving: boolean): void {
+    this.debrisMat.emissiveIntensity = moving ? 0.9 : 0.15;
+    for (const [id, specks] of this.debris) {
+      const on = id === canalId;
+      specks.forEach((speck, index) => {
+        speck.visible = on;
+        if (!on) return;
+        const angle = along + index * 0.2 - 0.35;
+        speck.position.set(Math.cos(angle) * 9.2, Math.sin(angle) * 9.2, 0);
+      });
+    }
+  }
+
+  /**
+   * Fast-phase arrow in the face plane. +x is the patient's right, +y is up.
+   * Torsion is the upper pole. The arrow is hidden when nothing is named.
+   */
+  setFastPhaseArrow(arrow: { x: number; y: number; torsion: 'left' | 'right' | 'none'; beating: boolean } | null): void {
+    const x = arrow?.x ?? 0;
+    const y = arrow?.y ?? 0;
+    const torsion = arrow?.torsion ?? 'none';
+    const linear = Math.hypot(x, y) > 0.2;
+    this.arrow.visible = Boolean(arrow) && (linear || torsion !== 'none');
+    if (!this.arrow.visible || !arrow) return;
+    this.arrow.position.set(0, 40, -108);
+    this.arrowLine.visible = linear;
+    if (linear) this.arrowLine.rotation.z = -Math.atan2(x, y);
+    this.torsionMark.visible = torsion !== 'none';
+    this.torsionMark.rotation.z = torsion === 'right' ? -Math.PI / 2 : Math.PI / 2;
+    const color = arrow.beating ? '#e26a32' : '#8c2f1b';
+    for (const group of [this.arrowLine, this.torsionMark]) {
+      for (const child of group.children) {
+        const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        material.color.set(color);
+      }
+    }
   }
 
   /** Integrate head pose from the same angular velocity the canals see. */
@@ -284,6 +350,7 @@ export class VorScene {
     this.buildEyes();
     this.buildMuscles();
     this.buildTubes();
+    this.buildArrow();
     this.buildLabelDom();
     this.setLayout(0);
   }
@@ -342,6 +409,14 @@ export class VorScene {
       this.head.add(mesh);
       this.pickables.push(mesh);
       this.materials.set(canal.id, mat);
+      const specks: THREE.Mesh[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        const speck = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), this.debrisMat);
+        speck.visible = false;
+        mesh.add(speck);
+        specks.push(speck);
+      }
+      this.debris.set(canal.id, specks);
       const amp = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), mat);
       amp.position.set(9.2, 0, 0);
       amp.userData.nodeId = canal.id;
@@ -451,6 +526,29 @@ export class VorScene {
         phase: (index * 0.17) % 1,
       });
     });
+  }
+
+  private buildArrow(): void {
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.7, 0.7, 16, 6),
+      new THREE.MeshBasicMaterial({ color: '#8c2f1b' }),
+    );
+    shaft.position.y = 8;
+    const head = new THREE.Mesh(
+      new THREE.ConeGeometry(2.4, 7, 8),
+      new THREE.MeshBasicMaterial({ color: '#8c2f1b' }),
+    );
+    head.position.y = 18;
+    this.arrowLine.add(shaft, head);
+    const curl = new THREE.Mesh(
+      new THREE.ConeGeometry(2.1, 6, 8),
+      new THREE.MeshBasicMaterial({ color: '#8c2f1b' }),
+    );
+    curl.position.y = 24;
+    this.torsionMark.add(curl);
+    this.arrow.add(this.arrowLine, this.torsionMark);
+    this.arrow.visible = false;
+    this.head.add(this.arrow);
   }
 
   private buildLabelDom(): void {
