@@ -249,5 +249,7 @@
   "vor.sequencePauseShort": "Stop",
   "vor.ewaldShort": "Ewald",
   "vor.moreShort": "⚙",
-  "vor.hypoBoth": "Both"
+  "vor.hypoBoth": "Both",
+  "vor.bppvOpen": "Positional",
+  "vor.bppvShort": "BPPV"
 }

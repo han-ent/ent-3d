@@ -249,5 +249,7 @@
   "vor.sequencePauseShort": "멈춤",
   "vor.ewaldShort": "Ewald",
   "vor.moreShort": "⚙",
-  "vor.hypoBoth": "양쪽"
+  "vor.hypoBoth": "양쪽",
+  "vor.bppvOpen": "체위",
+  "vor.bppvShort": "BPPV"
 }

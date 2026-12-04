@@ -14,6 +14,12 @@ Ewald’s second law is the inhibitory floor already in the engine. The floor is
 
 Head-impulse gains and the spontaneous-nystagmus speeds already checked for this project are unchanged.
 
+## Positional tests
+
+Dix-Hallpike and the supine roll test read the `dix_hallpike` and `supine_roll` rows. The cited Dix-Hallpike pattern is upbeat with torsion toward the lower ear, lasting under a minute, for posterior-canal canalithiasis when that ear is down. Anterior canal is named in that row and has no separate direction. The roll test’s abnormal finding is direction-changing nystagmus; geotropic and apogeotropic name the direction toward or away from the lower ear. The row does not pair those words with canalithiasis or cupulolithiasis, does not say which ear is stronger, and does not give a latency, a roll-test duration, or fatigability. Those gaps are marked 미검증 / Unverified. The rows do not describe a treatment maneuver, so Epley and the barbecue roll are not on the screen.
+
+The head pose is a drawing. It is not a cited angle. Debris drives the same `canalithDegPerSec` input as the rest of the page. One canal, one state.
+
 ## Later, not on the screen yet
 
-Positional tests (Dix-Hallpike, supine roll), spontaneous nystagmus with Alexander’s law and HINTS, caloric testing with a Jongkees calculator, VEMPs, and the rotary chair are rows in the same table so a later phase can read them. They are not shown yet.
+Spontaneous nystagmus with Alexander’s law and HINTS, caloric testing with a Jongkees calculator, VEMPs, and the rotary chair are rows in the same table so a later phase can read them. They are not shown yet.

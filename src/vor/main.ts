@@ -11,6 +11,19 @@ import { connectedIds, excitatoryCanals, excitatoryChain } from './highlight';
 import { baselineAfterPinch, dragAngle, ORBIT_VIEWS } from './orbit';
 import { activeTones, mountBoard, paintBoard } from './board';
 import { hitStation } from './hit';
+import { bppvPanelHtml, paintBppv } from './bppv-panel';
+import {
+  affectedCanalId,
+  bppvFrame,
+  canalithCommand,
+  chainPhase,
+  debrisDrive,
+  expectedNystagmus,
+  nameFastPhase,
+  poseTurns,
+  sketchEnvelope,
+  type Scenario,
+} from './bppv';
 import { vhitCutoffs, saccadeTiming, parseDizzinessTable } from './content/table';
 import tableText from './content/dizziness-tests.csv?raw';
 import { horizontalSlowPhase, nystagmusSide, torsionalFastPhase, torsionalSlowUpperPole, verticalFastPhase } from './convention';
@@ -57,6 +70,10 @@ workspace.innerHTML = `
           <span class="vor-long" data-i18n="vor.ewaldOpen"></span>
           <span class="vor-short">Ewald</span>
         </button>
+        <button type="button" id="vor-bppv-open" aria-pressed="false">
+          <span class="vor-long" data-i18n="vor.bppvOpen"></span>
+          <span class="vor-short" data-i18n="vor.bppvShort"></span>
+        </button>
         <button type="button" id="vor-more" class="vor-more" aria-expanded="false">
           <span class="vor-long" data-i18n="vor.more"></span>
           <span class="vor-short vor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1L14.5 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9.2 4.2a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.6L4.6 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.4a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.3 1.8a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.3-1.8a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg></span>
@@ -83,6 +100,7 @@ workspace.innerHTML = `
       </div>
     </div>
     <p class="vor-frame-note" data-i18n="vor.frameNote"></p>
+    <section id="vor-bppv" class="vor-bppv" hidden></section>
     <canvas class="vor-spark" id="vor-spark" width="168" height="72"></canvas>
     <pre class="vor-dev" id="vor-dev" ${DEV ? '' : 'hidden'}></pre>
     <div class="vor-status" id="vor-status" data-i18n="vor.loading"></div>
@@ -136,6 +154,8 @@ dragHost.innerHTML = `
   <button type="button" data-drag="head" data-i18n="vor.dragHead" aria-pressed="false"></button>
 `;
 applyI18n(workspace);
+const bppvPanel = workspace.querySelector<HTMLElement>('#vor-bppv')!;
+bppvPanel.innerHTML = bppvPanelHtml();
 
 type DragMode = 'view' | 'head';
 type Hypo = 'off' | 'right' | 'left' | 'both';
@@ -163,6 +183,22 @@ let seqAcc = 0;
 let seqPinned = false;
 let seqTurn: TurnWay = 'right';
 let schematic = false;
+let bppvOpen = false;
+let bppvRun: 'idle' | 'play' | 'hold' = 'idle';
+let bppvElapsed = 0;
+let bppvScenario: Scenario = {
+  canal: 'posterior',
+  side: 'right',
+  test: 'dix-hallpike',
+  testSide: 'right',
+  mechanism: 'canalithiasis',
+};
+let bppvView: { blend: number; envelope: number; turns: ReturnType<typeof poseTurns>; drive: ReturnType<typeof debrisDrive> } = {
+  blend: 0,
+  envelope: 0,
+  turns: poseTurns('dix-hallpike', 'right'),
+  drive: { canalId: null, sign: 0, holds: false, matchesCitedDirection: false },
+};
 const history: { rhc: number; lhc: number; eye: number }[] = [];
 
 const pointers = new Map<number, { x: number; y: number }>();
@@ -334,6 +370,8 @@ function paintChrome(): void {
     sequenceBtn.setAttribute('aria-pressed', seqPlaying ? 'true' : 'false');
   }
   document.querySelector('#vor-ewald-open')?.setAttribute('aria-label', t('vor.ewaldOpen'));
+  document.querySelector('#vor-bppv-open')?.setAttribute('aria-pressed', bppvOpen ? 'true' : 'false');
+  document.querySelector('#vor-bppv-open')?.setAttribute('aria-label', t('vor.bppvOpen'));
   document.querySelector('#vor-more')?.setAttribute('aria-label', t('vor.more'));
   document.body.classList.toggle('is-schematic', schematic);
   refreshLabels();
@@ -497,11 +535,42 @@ document.querySelector('#vor-ewald-open')?.addEventListener('click', () => {
   document.body.classList.toggle('is-ewald');
   const open = document.body.classList.contains('is-ewald');
   document.querySelector('#vor-ewald-open')?.setAttribute('aria-pressed', open ? 'true' : 'false');
+  if (open) closeBppv();
   placeEwald();
+});
+document.querySelector('#vor-bppv-open')?.addEventListener('click', () => {
+  if (bppvOpen) closeBppv();
+  else openBppv();
+});
+bppvPanel.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest('#vor-bppv-play')) {
+    bppvElapsed = 0;
+    bppvRun = 'play';
+    if (bundle) state = createState(bundle);
+    view?.resetHead();
+    return;
+  }
+  const button = target.closest<HTMLButtonElement>('[data-bppv]');
+  const value = button?.dataset.value;
+  const group = button?.dataset.bppv;
+  if (!value || !group) return;
+  if (group === 'test' && (value === 'dix-hallpike' || value === 'supine-roll')) bppvScenario = { ...bppvScenario, test: value };
+  if (group === 'testSide' && (value === 'left' || value === 'right')) bppvScenario = { ...bppvScenario, testSide: value };
+  if (group === 'canal' && (value === 'posterior' || value === 'horizontal' || value === 'anterior')) bppvScenario = { ...bppvScenario, canal: value };
+  if (group === 'side' && (value === 'left' || value === 'right')) bppvScenario = { ...bppvScenario, side: value };
+  if (group === 'mechanism' && (value === 'canalithiasis' || value === 'cupulolithiasis')) bppvScenario = { ...bppvScenario, mechanism: value };
+  if (bppvScenario.canal !== 'horizontal') bppvScenario = { ...bppvScenario, mechanism: 'canalithiasis' };
+  bppvRun = 'idle';
+  bppvElapsed = 0;
+  if (bundle) state = createState(bundle);
+  view?.resetHead();
+  delete bppvPanel.dataset.bppvKey;
 });
 window.addEventListener('resize', () => {
   placePop();
   placeEwald();
+  placeBppv();
 });
 
 function placeEwald(): void {
@@ -767,6 +836,64 @@ function labelUnder(x: number, y: number): string | null {
   return hit?.dataset.nodeId ?? null;
 }
 
+function closeBppv(): void {
+  bppvOpen = false;
+  bppvRun = 'idle';
+  bppvElapsed = 0;
+  document.body.classList.remove('is-bppv', 'is-bppv-sheet');
+  bppvPanel.hidden = true;
+  view?.resetHead();
+  view?.setOtoconia(null, 0, false);
+  view?.setFastPhaseArrow(null);
+  if (bundle) state = createState(bundle);
+  refreshLabels();
+  document.querySelector('#vor-bppv-open')?.setAttribute('aria-pressed', 'false');
+}
+
+function openBppv(): void {
+  bppvOpen = true;
+  bppvRun = 'idle';
+  bppvElapsed = 0;
+  document.body.classList.add('is-bppv');
+  document.body.classList.remove('is-ewald');
+  document.querySelector('#vor-ewald-open')?.setAttribute('aria-pressed', 'false');
+  bppvPanel.hidden = false;
+  seqPlaying = false;
+  maneuver = null;
+  headDrag = null;
+  if (bundle) state = createState(bundle);
+  view?.resetHead();
+  view?.flyTo({ ...ORBIT_VIEWS.head, radius: window.innerWidth < 700 ? 440 : 320, polar: 1.12 });
+  document.querySelector('#vor-bppv-open')?.setAttribute('aria-pressed', 'true');
+  placeBppv();
+}
+
+function placeBppv(): void {
+  if (!bppvOpen) return;
+  const stageBox = canvas.getBoundingClientRect();
+  const bar = toolbar.getBoundingClientRect();
+  const frameBox = bppvFrame({
+    stage: { left: stageBox.left, top: stageBox.top, width: stageBox.width, height: stageBox.height },
+    toolbarBottom: Math.max(stageBox.top, bar.bottom),
+  });
+  bppvPanel.style.left = `${frameBox.left}px`;
+  bppvPanel.style.top = `${frameBox.top}px`;
+  bppvPanel.style.width = `${frameBox.width}px`;
+  bppvPanel.style.height = `${frameBox.height}px`;
+  document.body.classList.toggle('is-bppv-sheet', frameBox.hideSheet);
+}
+
+function takeBppvStep(dt: number): void {
+  const drive = debrisDrive(bppvScenario, dizzinessRows);
+  const turns = poseTurns(bppvScenario.test, bppvScenario.testSide);
+  if (bppvRun === 'play' && dt > 0) bppvElapsed += dt;
+  const sketch = bppvRun === 'idle' ? { blend: 0, envelope: 0, done: false } : sketchEnvelope(bppvElapsed, drive.holds);
+  if (bppvRun === 'play' && sketch.done) bppvRun = 'hold';
+  const blend = bppvRun === 'idle' ? 0 : bppvRun === 'hold' ? 1 : sketch.blend;
+  const envelope = bppvRun === 'hold' ? (drive.holds ? 1 : 0) : sketch.envelope;
+  bppvView = { blend, envelope, turns, drive };
+}
+
 let acc = 0;
 let last = performance.now();
 
@@ -778,21 +905,57 @@ function frame(now: number): void {
   if (bundle && state && view) {
     integrateAccel(real);
     const omega = omegaNow();
+    let stepped = false;
     if (!paused) {
       acc += real * speed;
       let steps = 0;
       while (acc >= 1 / 60 && steps < 4) {
-        step(bundle, state, { omegaReidDeg: omega, dt: 1 / 60, canalScale: canalScale() }, order);
-        view.applyHead(omega, 1 / 60);
+        if (bppvOpen) takeBppvStep(1 / 60);
+        const driveOmega: Vec3 = bppvOpen ? [0, 0, 0] : omega;
+        step(
+          bundle,
+          state,
+          { omegaReidDeg: driveOmega, dt: 1 / 60, canalScale: canalScale(), canalithDegPerSec: bppvOpen ? canalithCommand(bppvView.drive, bppvView.envelope) : undefined },
+          order,
+        );
+        if (bppvOpen) view.setPose(bppvView.turns, bppvView.blend);
+        else view.applyHead(driveOmega, 1 / 60);
         acc -= 1 / 60;
         steps += 1;
+        stepped = true;
         pushHistory();
       }
+    }
+    if (bppvOpen && !stepped) {
+      takeBppvStep(0);
+      view.setPose(bppvView.turns, bppvView.blend);
+    }
+    if (bppvOpen) {
+      const named = nameFastPhase(state.slowOmega.right);
+      const quiet = named.horizontal === 'none' && named.vertical === 'none' && named.torsion === 'none';
+      view.setFastPhaseArrow(
+        quiet
+          ? null
+          : {
+              x: named.horizontal === 'right' ? 1 : named.horizontal === 'left' ? -1 : 0,
+              y: named.vertical === 'up' ? 1 : named.vertical === 'down' ? -1 : 0,
+              torsion: named.torsion,
+              beating: state.fastPhase.right || state.fastPhase.left,
+            },
+      );
+      view.setOtoconia(affectedCanalId(bppvScenario.canal, bppvScenario.side), bppvElapsed * bppvView.drive.sign * 0.9, bppvView.envelope > 0.05);
+      view.setLabels(copies(), [affectedCanalId(bppvScenario.canal, bppvScenario.side), 'r-eye', 'l-eye']);
+      placeBppv();
+    } else {
+      view.setOtoconia(null, 0, false);
+      view.setFastPhaseArrow(null);
     }
     view.setLayout(layoutT);
     const stageBox = canvas.getBoundingClientRect();
     const sheetBox = sheet.getBoundingClientRect();
+    const sheetHidden = document.body.classList.contains('is-bppv-sheet');
     const overlaps =
+      !sheetHidden &&
       sheetBox.width > 0 &&
       sheetBox.left < stageBox.right &&
       sheetBox.right > stageBox.left &&
@@ -811,7 +974,7 @@ function frame(now: number): void {
         bottom: sheetBox.bottom - stageBox.top,
       });
     }
-    if (sparkBox.width > 0 && sparkBox.bottom > stageBox.top && sparkBox.top < stageBox.bottom) {
+    if (sparkBox.width > 0 && !bppvOpen && sparkBox.bottom > stageBox.top && sparkBox.top < stageBox.bottom) {
       blocks.push({
         left: sparkBox.left - stageBox.left,
         top: sparkBox.top - stageBox.top,
@@ -819,12 +982,40 @@ function frame(now: number): void {
         bottom: sparkBox.bottom - stageBox.top,
       });
     }
+    if (bppvOpen) {
+      const panelBox = bppvPanel.getBoundingClientRect();
+      if (panelBox.width > 0 && panelBox.height > 0) {
+        blocks.push({
+          left: panelBox.left - stageBox.left,
+          top: panelBox.top - stageBox.top,
+          right: panelBox.right - stageBox.left,
+          bottom: panelBox.bottom - stageBox.top,
+        });
+      }
+    }
     const topInset = Math.max(0, menuBottom - stageBox.top);
-    const bottomInset = overlaps ? Math.max(0, stageBox.bottom - sheetBox.top) : 8;
+    const bottomInset = bppvOpen ? 8 : overlaps ? Math.max(0, stageBox.bottom - sheetBox.top) : 8;
     view.setLabelFrame({ top: topInset, bottom: bottomInset, blocks });
-    view.applyState(state, selected ? new Set(connected()) : null, baseline);
+    const canalFocus = bppvOpen ? affectedCanalId(bppvScenario.canal, bppvScenario.side) : null;
+    const highlight = canalFocus ? new Set(excitatoryChain(bundle.graph, canalFocus, EYES)) : selected ? new Set(connected()) : null;
+    view.applyState(state, highlight, baseline);
     view.render(now);
     renderMeters(sheet, bundle, state, selected, t);
+    if (bppvOpen) {
+      const named = nameFastPhase(state.slowOmega.right);
+      const canalId = affectedCanalId(bppvScenario.canal, bppvScenario.side);
+      const firingDelta = Math.abs((state.firing[canalId] ?? baseline) - baseline);
+      const eyeSpeed = Math.hypot(state.slowOmega.right[0], state.slowOmega.right[1], state.slowOmega.right[2]);
+      paintBppv(bppvPanel, {
+        scenario: bppvScenario,
+        rows: dizzinessRows,
+        lang: getLabelLang(),
+        phase: bppvRun === 'idle' ? 'idle' : chainPhase({ blend: bppvView.blend, envelope: bppvView.envelope, firingDelta, eyeSpeed }),
+        playing: bppvRun === 'play',
+        live: named,
+        showInstitution: expectedNystagmus(bppvScenario, dizzinessRows).institutionBadge,
+      });
+    }
     paintPathway(real);
     paintEwald();
     paintGain();
